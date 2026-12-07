@@ -12,7 +12,8 @@ import 'package:flutter_automation_mock/src/state/automation_state.dart';
 /// mode, the scenario, the walk in progress and the outcome failures. The
 /// scenario holds the failures and latencies of single paths. The launch
 /// reads it and keeps it. `presets/<name>.json` holds a scenario the tester
-/// saved. `runs/<id>/report.json` holds the report of a run; the store keeps
+/// saved. `imported/<flow>.json` holds a flow catalogue the tester imported.
+/// `runs/<id>/report.json` holds the report of a run; the store keeps
 /// the newest [maxRuns].
 ///
 /// A write goes to a temporary file first and a rename completes it, so a
@@ -25,6 +26,7 @@ final class AutomationStateStore {
   static const _encoder = JsonEncoder.withIndent('  ');
   static const _stateFileName = 'state.json';
   static const _presetsFolder = 'presets';
+  static const _importedFolder = 'imported';
   static const _runsFolder = 'runs';
   static const _reportFileName = 'report.json';
   static const _jsonExtension = '.json';
@@ -78,22 +80,8 @@ final class AutomationStateStore {
   }
 
   /// Names of the saved presets, sorted.
-  Future<List<String>> listPresets() async {
-    final folder = Directory('$directory/$_presetsFolder');
-
-    if (!folder.existsSync()) {
-      return const [];
-    }
-
-    final names = folder
-        .listSync()
-        .whereType<File>()
-        .map((file) => file.uri.pathSegments.last)
-        .where((name) => name.endsWith(_jsonExtension))
-        .map((name) => name.substring(0, name.length - _jsonExtension.length))
-        .toList();
-
-    return names..sort();
+  Future<List<String>> listPresets() {
+    return _listJsonNames(_presetsFolder);
   }
 
   /// Reads the scenario JSON of the preset [name], empty when it does not
@@ -112,6 +100,43 @@ final class AutomationStateStore {
   /// Deletes the preset [name].
   Future<void> deletePreset(String name) async {
     final file = _resolvePreset(name);
+
+    if (file.existsSync()) {
+      await file.delete();
+    }
+  }
+
+  /// Whether [name] can name a preset, a run or an imported flow: it is not
+  /// blank, not `.` or `..`, and holds no path separator.
+  static bool isPlainFileName(String name) {
+    final isRelativeSegment = name == '.' || name == '..';
+    final hasSeparator = name.contains('/') || name.contains('\\');
+
+    return name.trim().isNotEmpty && !isRelativeSegment && !hasSeparator;
+  }
+
+  /// Names of the imported flows, sorted.
+  Future<List<String>> listImportedFlows() {
+    return _listJsonNames(_importedFolder);
+  }
+
+  /// Reads the catalogue JSON of the imported flow [name], empty when it does
+  /// not exist.
+  Future<Map<String, Object?>> readImportedFlow(String name) {
+    return _readJson(_resolveImportedFlow(name));
+  }
+
+  /// Saves the catalogue JSON [catalogue] as the imported flow [name].
+  /// The new file replaces the file of the same name.
+  ///
+  /// Throws an [ArgumentError] when [name] is empty or holds a path separator.
+  Future<void> saveImportedFlow(String name, Map<String, Object?> catalogue) {
+    return _writeJson(_resolveImportedFlow(name), catalogue);
+  }
+
+  /// Deletes the imported flow [name].
+  Future<void> deleteImportedFlow(String name) async {
+    final file = _resolveImportedFlow(name);
 
     if (file.existsSync()) {
       await file.delete();
@@ -158,23 +183,40 @@ final class AutomationStateStore {
     return _readJson(File('$directory/$_runsFolder/$runId/$_reportFileName'));
   }
 
+  Future<List<String>> _listJsonNames(String folderName) async {
+    final folder = Directory('$directory/$folderName');
+
+    if (!folder.existsSync()) {
+      return const [];
+    }
+
+    final names = folder
+        .listSync()
+        .whereType<File>()
+        .map((file) => file.uri.pathSegments.last)
+        .where((name) => name.endsWith(_jsonExtension))
+        .map((name) => name.substring(0, name.length - _jsonExtension.length))
+        .toList();
+
+    return names..sort();
+  }
+
   File _resolvePreset(String name) {
     _checkName(name);
 
     return File('$directory/$_presetsFolder/$name$_jsonExtension');
   }
 
-  void _checkName(String name) {
-    if (!_isPlainFileName(name)) {
-      throw ArgumentError.value(name, 'name', 'Must be a plain file name');
-    }
+  File _resolveImportedFlow(String name) {
+    _checkName(name);
+
+    return File('$directory/$_importedFolder/$name$_jsonExtension');
   }
 
-  bool _isPlainFileName(String name) {
-    final isRelativeSegment = name == '.' || name == '..';
-    final hasSeparator = name.contains('/') || name.contains('\\');
-
-    return name.trim().isNotEmpty && !isRelativeSegment && !hasSeparator;
+  void _checkName(String name) {
+    if (!isPlainFileName(name)) {
+      throw ArgumentError.value(name, 'name', 'Must be a plain file name');
+    }
   }
 
   Future<void> _dropOldRuns({required String keep}) async {

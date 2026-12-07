@@ -24,11 +24,15 @@ Future<AutomationPanelController> buildExamplePanel({
     rootBundle,
     catalogueAsset,
   );
+  final merged = await AutomationFlowImport.merge(
+    catalogue ?? const AutomationCatalogue(),
+    store: mock.stateStore,
+  );
 
   return AutomationPanelController(
     AutomationPanelDefinition.standard(
       mock: mock,
-      catalogue: catalogue ?? const AutomationCatalogue(),
+      catalogue: merged,
       isRestartRequired: isRestartRequired,
       sections: [
         AutomationSectionPanel.fromSection(

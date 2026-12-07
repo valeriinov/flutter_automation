@@ -49,6 +49,11 @@ from `example/lib/panel/example_panel.dart` in the package repository:
 1. `AutomationCatalogueAsset.load(rootBundle, '<asset path>')` returns the
    catalogue, or `null` when the file is missing or broken. Pass `catalogue ??
    const AutomationCatalogue()` and keep the panel.
+   Then call `AutomationFlowImport.merge(catalogue ?? const
+   AutomationCatalogue(), store: mock.stateStore)` and pass its result as the
+   `catalogue`. It adds the flows that a tester imports. A `null` store returns
+   the catalogue. Add `onPickFile` only when the project has a file picker. The
+   `Import` button of the Flows tab shows only when the mock has a state store.
 2. `AutomationPanelController(AutomationPanelDefinition.standard(...))` takes the
    `mock`, the `catalogue`, the `isRestartRequired` flag of the bootstrap and one
    `AutomationSectionPanel.fromSection(section, api: <mock api>)` for each

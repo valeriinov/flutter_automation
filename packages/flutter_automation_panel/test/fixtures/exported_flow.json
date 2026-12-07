@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "groups": [],
+  "flows": [
+    {
+      "name": "exportedLogin",
+      "title": {
+        "en": "Sign-in and sign-up"
+      },
+      "defaultVariant": "signUpNeeded",
+      "variants": [
+        {
+          "name": "signUpNeeded",
+          "title": {
+            "en": "Sign-up needed"
+          },
+          "entry": {
+            "en": "signed out"
+          },
+          "scenario": {
+            "auth": {
+              "codeDelay": 3
+            }
+          },
+          "items": [
+            "phoneScreen",
+            "codeEntry",
+            "signUp"
+          ],
+          "steps": [
+            {
+              "label": "Phone screen",
+              "action": "waitFor",
+              "finder": {
+                "by": "valueKey",
+                "value": "login.phone"
+              },
+              "requests": []
+            },
+            {
+              "label": "After code entry",
+              "action": "enterText",
+              "text": "123456",
+              "title": {
+                "en": "Type the code"
+              },
+              "requests": []
+            },
+            {
+              "label": "Sign-up",
+              "action": "tap",
+              "finder": {
+                "by": "valueKey",
+                "value": "login.sign_up"
+              },
+              "title": {
+                "en": "Create the account"
+              },
+              "requests": []
+            }
+          ]
+        },
+        {
+          "name": "accountExists",
+          "title": {
+            "en": "Account exists"
+          },
+          "entry": {
+            "en": "signed out"
+          },
+          "scenario": {
+            "auth": {
+              "codeDelay": 0
+            }
+          },
+          "items": [
+            "phoneScreen",
+            "codeEntry",
+            "signUp"
+          ],
+          "steps": [
+            {
+              "label": "Phone screen",
+              "action": "waitFor",
+              "finder": {
+                "by": "valueKey",
+                "value": "login.phone"
+              },
+              "requests": []
+            },
+            {
+              "label": "After code entry",
+              "action": "enterText",
+              "text": "123456",
+              "title": {
+                "en": "Type the code"
+              },
+              "requests": []
+            },
+            {
+              "label": "Sign-up",
+              "action": "tap",
+              "finder": {
+                "by": "valueKey",
+                "value": "login.sign_up"
+              },
+              "title": {
+                "en": "Create the account"
+              },
+              "requests": []
+            }
+          ]
+        }
+      ],
+      "fork": {
+        "stepIndex": 1,
+        "method": "POST",
+        "path": "/auth/otp",
+        "branches": [
+          {
+            "variant": "signUpNeeded",
+            "statusCode": 404,
+            "label": "Sign-up needed"
+          },
+          {
+            "variant": "accountExists",
+            "statusCode": 200,
+            "label": "Account exists"
+          }
+        ]
+      }
+    }
+  ]
+}

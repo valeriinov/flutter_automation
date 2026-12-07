@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_automation_driver/flutter_automation_driver.dart';
+import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_mock/mock_section.dart';
 import 'package:flutter_driver/flutter_driver.dart';
 import 'package:image/image.dart' as image;
@@ -92,6 +93,10 @@ typedef _KeyboardScreenshot = ({
 /// flow. It also finds a recording that no flow or variant holds. It prints
 /// one line of JSON with `ok` and the `problems`. It exits with code 1 when
 /// there is a problem.
+/// `--qa-export <file>` writes the catalogue of one flow, the first argument,
+/// out of the recordings in the `--recordings <directory>` folder. It needs no
+/// `isInQaCatalogue` and writes no requests. A variant without a passed
+/// recording ends the command with an error.
 /// `--timeline-out <path>` writes the raw timeline that a traced window
 /// downloaded, in the Chrome trace format that DevTools and Perfetto open. It
 /// gives what the frame summary does not: a mark's arguments and the full list
@@ -121,6 +126,7 @@ final class AutomationRunner {
   static const _captureOption = '--capture';
   static const _recordOption = '--record';
   static const _qaCatalogueOption = '--qa-catalogue';
+  static const _qaExportOption = '--qa-export';
   static const _recordingsOption = '--recordings';
   static const _checkFlag = '--check';
   static const _systemKeyboardFlag = '--system-keyboard';
@@ -292,6 +298,7 @@ final class AutomationRunner {
       '[$_recordOption <directory>] '
       '[$_qaCatalogueOption <file> [$_recordingsOption <directory>] '
       '[$_checkFlag]] '
+      '[$_qaExportOption <file> $_recordingsOption <directory>] '
       '[$_captureOption <directory> '
       '[${AutomationCaptureStages.shootOption} <stage,stage>] '
       '[${AutomationCaptureStages.untilOption} <stage>]] '
@@ -316,7 +323,19 @@ final class AutomationRunner {
     final qaCataloguePath = _tryReadOption(_qaCatalogueOption, 'a file path');
 
     if (qaCataloguePath != null) {
+      if (args.contains(_qaExportOption)) {
+        throw AutomationRunnerException(_usage);
+      }
+
       _runQaCatalogue(qaCataloguePath);
+
+      return;
+    }
+
+    final qaExportPath = _tryReadOption(_qaExportOption, 'a file path');
+
+    if (qaExportPath != null) {
+      _runQaExport(qaExportPath);
 
       return;
     }
@@ -583,6 +602,60 @@ final class AutomationRunner {
     );
   }
 
+  void _runQaExport(String path) {
+    if (args.contains(_checkFlag)) {
+      throw AutomationRunnerException(_usage);
+    }
+
+    final name = _readFlowName();
+    final recordingsPath = _tryReadOption(_recordingsOption, 'a directory');
+
+    if (recordingsPath == null) {
+      throw AutomationRunnerException(
+        'The $_qaExportOption option needs the $_recordingsOption option.',
+      );
+    }
+
+    final recordings = AutomationRecordingFiles(
+      recordingsPath,
+    ).readAll().where((recording) => recording.flow == name).toList();
+    final problems = AutomationCatalogueCheck(
+      flows: {
+        name: {
+          ...CatalogueJson.asObject(_flows[name]),
+          AutomationCatalogueBuilder.isInQaCatalogueKey: true,
+        },
+      },
+      blocks: _blocks,
+      finders: config.finderRegistry,
+      locale: config.defaultLocale,
+      recordings: recordings,
+    ).findProblems();
+
+    if (problems.isNotEmpty) {
+      throw AutomationRunnerException(
+        'The recordings of "$name" do not match the flow: '
+        '${problems.join('; ')}.',
+      );
+    }
+
+    final catalogue = AutomationCatalogueBuilder(
+      flows: _flows,
+      recordings: recordings,
+      sections: _sections,
+      dateFormats: config.dateFormats,
+      dateValueKeys: config.dateValueKeys,
+      groupOrder: config.groupOrder,
+    ).buildExport(name);
+    final file = File(path);
+
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(catalogue.toJson()),
+    );
+    stdout.writeln(jsonEncode({'qaExport': path, 'flow': name}));
+  }
+
   void _checkQaCatalogue(
     String path,
     String text,
@@ -711,7 +784,7 @@ final class AutomationRunner {
     ).writeAsStringSync('${jsonEncode(entry)}\n', mode: FileMode.append);
   }
 
-  AutomationFlow _readFlow(String locale) {
+  String _readFlowName() {
     final name = args.firstOrNull;
 
     if (name == null || name.startsWith('-')) {
@@ -723,6 +796,12 @@ final class AutomationRunner {
         'No flow "$name". Known flows: ${_flows.keys.toList()}.',
       );
     }
+
+    return name;
+  }
+
+  AutomationFlow _readFlow(String locale) {
+    final name = _readFlowName();
 
     return AutomationFlow.fromJson(
       name: name,

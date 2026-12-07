@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+
+- The QA panel imports a flow from the clipboard or from a file: the button
+  `Import` of the Flows tab, `AutomationImportedFlowsSheet` and
+  `AutomationFlowImport` (`importText`, `merge`, `listSkipped`).
+- `AutomationPanelDefinition` and `.standard` take `onPickFile`.
+- A variant with no steps leaves the screen free during the walk.
+
 ## 0.16.8
 
 - Version bump with `flutter_automation_atlas` 0.16.8.

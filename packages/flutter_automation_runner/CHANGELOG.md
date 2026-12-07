@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- `--qa-export <file>` with a flow name and `--recordings <dir>` writes one flow
+  as a file for the import in the QA panel.
+- `AutomationCatalogueBuilder.buildExport(name)` builds the catalogue of one
+  flow with no requests in its steps.
+
 ## 0.16.8
 
 - Version bump with `flutter_automation_atlas` 0.16.8.

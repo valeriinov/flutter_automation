@@ -69,17 +69,33 @@ final class AutomationCatalogueBuilder {
 
   /// The catalogue of the flows a tester walks.
   AutomationCatalogue build() {
+    return _assemble([
+      for (final MapEntry(:key, :value) in _flows.entries)
+        if (CatalogueJson.asObject(value)[isInQaCatalogueKey] == true) key,
+    ], isWithRequests: true);
+  }
+
+  /// The catalogue of the one flow [name], whatever its `isInQaCatalogue` says.
+  ///
+  /// The fork stands where [build] puts it. The steps carry no requests.
+  AutomationCatalogue buildExport(String name) {
+    return _assemble([name], isWithRequests: false);
+  }
+
+  AutomationCatalogue _assemble(
+    List<String> names, {
+    required bool isWithRequests,
+  }) {
     final flows = <AutomationCatalogueFlow>[];
     final groups = <String, AutomationCatalogueGroup>{};
     final areas = <String, AutomationCatalogueArea>{};
 
-    for (final MapEntry(:key, :value) in _flows.entries) {
-      final json = CatalogueJson.asObject(value);
+    for (final name in names) {
+      final json = CatalogueJson.asObject(_flows[name]);
+      final flow = _buildFlow(name, json);
 
-      if (json[isInQaCatalogueKey] == true) {
-        flows.add(_buildFlow(key, json));
-        _collectGroup(groups, areas, json);
-      }
+      flows.add(isWithRequests ? flow : _withoutRequests(flow));
+      _collectGroup(groups, areas, json);
     }
 
     final ordered = _orderGroups(groups);
@@ -91,6 +107,18 @@ final class AutomationCatalogueBuilder {
       dateFormats: _dateFormats,
       dateValueKeys: _dateValueKeys,
     );
+  }
+
+  AutomationCatalogueFlow _withoutRequests(AutomationCatalogueFlow flow) {
+    final json = flow.toJson();
+
+    for (final variant in CatalogueJson.objects(json, 'variants')) {
+      for (final step in CatalogueJson.objects(variant, 'steps')) {
+        step.remove(AutomationCatalogueStep.requestsKey);
+      }
+    }
+
+    return AutomationCatalogueFlow.fromJson(json);
   }
 
   void _collectGroup(

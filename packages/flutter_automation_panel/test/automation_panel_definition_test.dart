@@ -13,18 +13,22 @@ void main() {
     _standard_should_buildTheFourPagesInOrder();
     _standard_should_wrapEveryPage();
     _onShare_should_receiveTheContextOfTheRunDoneLayer();
+    _standard_should_passOnPickFileToTheDefinition();
+    _onPickFile_should_beMissingByDefault();
   });
 }
 
 AutomationPanelDefinition _standardOf(
   SamplePanel sample, {
   Widget Function(Widget page)? wrapPage,
+  Future<String?> Function(BuildContext context)? onPickFile,
 }) {
   return AutomationPanelDefinition.standard(
     mock: sample.mock,
     catalogue: sampleCatalogue,
     isRestartRequired: sample.isRestartRequired,
     wrapPage: wrapPage,
+    onPickFile: onPickFile,
   );
 }
 
@@ -114,5 +118,27 @@ void _onShare_should_receiveTheContextOfTheRunDoneLayer() {
 
     expect(sharedContext?.findRenderObject(), isA<RenderBox>());
     expect(sharedReport?.path, endsWith('report.json'));
+  });
+}
+
+void _standard_should_passOnPickFileToTheDefinition() {
+  testWidgets('standard should pass onPickFile to the definition', (
+    tester,
+  ) async {
+    final sample = await createSamplePanel(tester);
+
+    Future<String?> pick(BuildContext context) async => 'text';
+
+    final definition = _standardOf(sample, onPickFile: pick);
+
+    expect(definition.onPickFile, same(pick));
+  });
+}
+
+void _onPickFile_should_beMissingByDefault() {
+  testWidgets('onPickFile should be missing by default', (tester) async {
+    final sample = await createSamplePanel(tester);
+
+    expect(_standardOf(sample).onPickFile, isNull);
   });
 }

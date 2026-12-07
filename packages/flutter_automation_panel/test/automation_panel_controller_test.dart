@@ -41,6 +41,8 @@ void main() {
     _forkChoices_should_leaveOutABranchThatNeedsARestart();
     _exitWalk_should_endTheWalkAndGiveTheFingerBack();
     _didPopRoute_should_beHandledWhileAWalkRuns();
+    _isInputBlocked_should_stayFreeForAVariantWithNoSteps();
+    _isInputBlocked_should_holdAfterTheLastStepOfAWalkWithSteps();
     _didPopRoute_should_stayFreeWhileTheLauncherIsHidden();
     _startWalk_should_askForARestartWhenTheScenarioHoldsTheKey();
     _playNext_should_openThePlaqueOnAFailure();
@@ -744,6 +746,45 @@ void _automationPanelController_should_acceptARestartKeyOnlyAProfileWrites() {
     'AutomationPanelController should accept a profile-only restart key',
     () async {
       await expectLater(_createControllerOf(authSection), completes);
+    },
+  );
+}
+
+void _isInputBlocked_should_stayFreeForAVariantWithNoSteps() {
+  test('isInputBlocked should stay free for a variant with no steps', () async {
+    final first = await _createSample();
+
+    await first.controller.startWalk('itemCreate', 'a');
+
+    final second = await _createSample(restartOf: first);
+
+    second.controller.isLauncherVisible = true;
+
+    expect(second.controller.isWalkActive, isTrue);
+    expect(second.controller.isInputBlocked, isFalse);
+
+    await second.controller.finishWalk();
+
+    expect(second.controller.runSummary?.report?.path, endsWith('report.json'));
+  });
+}
+
+void _isInputBlocked_should_holdAfterTheLastStepOfAWalkWithSteps() {
+  test(
+    'isInputBlocked should hold after the last step of a walk with steps',
+    () async {
+      final first = await _createSample();
+
+      await first.controller.startWalk('login', 'signUpNeeded');
+
+      final second = await _createSample(restartOf: first);
+
+      second.controller.isLauncherVisible = true;
+
+      await SamplePanel.moveWalk(second, second.controller.walkSteps.length);
+
+      expect(second.controller.isWalkFinished, isTrue);
+      expect(second.controller.isInputBlocked, isTrue);
     },
   );
 }
