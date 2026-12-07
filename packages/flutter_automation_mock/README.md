@@ -67,6 +67,9 @@ The `description` of a section is optional and tells what part of the app it
 feeds. `restartKeys` names a key that the app reads only on launch. It must be a
 top-level key of the settings JSON: the panel asserts it in a debug build. The
 section derives `settingsKeys` from the defaults and the profiles.
+`MockSection.droppedKeys(sectionJson)` returns the keys of a section JSON with a
+non-null value that do not survive the read and the encode of the settings. The
+QA panel counts such a key as missing in the build.
 
 A profile is a `MockProfile`: a function over the settings, run by
 `MockProfile.update(settings)`, and the texts that the QA panel shows for it.
@@ -106,6 +109,12 @@ in the QA panel. `listImportedFlows`, `readImportedFlow`, `saveImportedFlow`
 and `deleteImportedFlow` work on these files. A save replaces the file of the
 same name. An empty name or a name with a path separator throws an
 `ArgumentError`.
+
+The catalogue file of a flow carries the optional field `app`, the app that
+recorded it. `AutomationCatalogue.app` is an `AutomationCatalogueApp` with
+`version` and `build`. `AutomationCatalogueApp.fromPubspecVersion('0.5.49+254')` reads a
+`version:` of a `pubspec.yaml`, and `label` writes it back as
+`<version>+<build>`. A file without `app` reads with `app` as `null`.
 
 `mock.saveOutcomeFailures(failures)` keeps the `failures` JSON of the outcome a
 tester chose, and `mock.outcomeFailures` reads it back after a restart. The

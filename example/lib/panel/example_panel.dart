@@ -4,6 +4,7 @@ import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/flutter_automation_panel.dart';
 
+import 'package:example/automation/example_target.dart';
 import 'package:example/mock/catalog_mock_section.dart';
 import 'package:example/mock/mock_catalog_api.dart';
 
@@ -20,6 +21,8 @@ Future<AutomationPanelController> buildExamplePanel({
   required AutomationMock mock,
   required ValueNotifier<bool> isRestartRequired,
 }) async {
+  final targetIds = ExampleTarget.values.map((target) => target.id).toSet();
+
   final catalogue = await AutomationCatalogueAsset.load(
     rootBundle,
     catalogueAsset,
@@ -27,6 +30,8 @@ Future<AutomationPanelController> buildExamplePanel({
   final merged = await AutomationFlowImport.merge(
     catalogue ?? const AutomationCatalogue(),
     store: mock.stateStore,
+    sections: mock.sections,
+    targetIds: targetIds,
   );
 
   return AutomationPanelController(
@@ -34,6 +39,7 @@ Future<AutomationPanelController> buildExamplePanel({
       mock: mock,
       catalogue: merged,
       isRestartRequired: isRestartRequired,
+      targetIds: targetIds,
       sections: [
         AutomationSectionPanel.fromSection(
           catalogMockSection,

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:yaml/yaml.dart';
 
 import 'package:flutter_automation_runner/src/automation_finder_kind.dart';
@@ -30,6 +31,7 @@ final class AutomationRunnerConfig {
   static const _sectionKey = 'flutter_automation';
   static const _dateValueKeyKind = 'dateValueKey';
   static const _defaultLocale = 'en';
+  static const _versionKey = 'version';
 
   /// The `package:` prefix of the project's own libraries.
   final String packagePrefix;
@@ -60,6 +62,9 @@ final class AutomationRunnerConfig {
   /// they first stand.
   final List<AutomationFlowGroup> groupOrder;
 
+  /// The `version:` of the `pubspec.yaml`, missing when it has none.
+  final AutomationCatalogueApp? app;
+
   const AutomationRunnerConfig({
     required this.packagePrefix,
     this.defaultLocale = _defaultLocale,
@@ -69,6 +74,7 @@ final class AutomationRunnerConfig {
     this.launchHint,
     this.dateValueKeys = const {},
     this.groupOrder = const [],
+    this.app,
   });
 
   /// Reads the `pubspec.yaml` at [pubspecPath], the one of the directory where
@@ -107,6 +113,7 @@ final class AutomationRunnerConfig {
       splashScreen: _readString(section, 'splashScreen'),
       launchHint: _readString(section, 'launchHint'),
       dateValueKeys: _readDateValueKeys(section),
+      app: _readApp(root),
     );
   }
 
@@ -124,6 +131,7 @@ final class AutomationRunnerConfig {
       launchHint: launchHint,
       dateValueKeys: dateValueKeys,
       groupOrder: groupOrder,
+      app: app,
     );
   }
 
@@ -133,6 +141,14 @@ final class AutomationRunnerConfig {
       dateFormats: dateFormats,
       dateValueKeys: dateValueKeys,
     );
+  }
+
+  static AutomationCatalogueApp? _readApp(YamlMap root) {
+    final version = root[_versionKey];
+
+    return version == null
+        ? null
+        : AutomationCatalogueApp.fromPubspecVersion(version.toString());
   }
 
   static Object? _readSection(YamlMap root) {

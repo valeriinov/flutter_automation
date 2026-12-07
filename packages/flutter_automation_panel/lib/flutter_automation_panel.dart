@@ -44,6 +44,7 @@ export 'package:flutter_automation_panel/src/panel/automation_panel_launcher.dar
 export 'package:flutter_automation_panel/src/panel/automation_panel_page.dart';
 export 'package:flutter_automation_panel/src/panel/automation_panel_scope.dart';
 export 'package:flutter_automation_panel/src/panel/automation_run_summary.dart';
+export 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
 export 'package:flutter_automation_panel/src/panel/automation_walk_strip.dart';
 export 'package:flutter_automation_panel/src/player/automation_flow_player.dart';
 export 'package:flutter_automation_panel/src/player/automation_input_gate.dart';

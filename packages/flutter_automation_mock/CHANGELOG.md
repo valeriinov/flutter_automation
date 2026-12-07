@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.18.0
+
+- `AutomationCatalogue` has the field `app`, an `AutomationCatalogueApp` with
+  `version` and `build`. `AutomationCatalogueApp.fromPubspecVersion` reads a `version:` of a
+  `pubspec.yaml`, and `label` writes it back as `<version>+<build>`. A file
+  with no `app` reads as before.
+- `MockSection.droppedKeys(sectionJson)` returns the keys with a non-null value
+  that do not survive the read and the encode of the settings.
+
 ## 0.17.0
 
 - `AutomationStateStore` keeps the flows that a tester imported in

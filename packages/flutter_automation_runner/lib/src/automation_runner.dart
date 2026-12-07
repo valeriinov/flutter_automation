@@ -107,6 +107,9 @@ typedef _KeyboardScreenshot = ({
 /// frame statistics of its window. The live commentary goes to stderr. The run
 /// stops at the first step that fails and exits with code 1. It names the step
 /// that stopped it.
+///
+/// The `--qa-export` file carries the `version:` of the project `pubspec.yaml`
+/// as its `app`.
 final class AutomationRunner {
   static const _connectTimeout = Duration(seconds: 20);
   static const _isolateProbeTimeout = Duration(seconds: 5);
@@ -646,7 +649,7 @@ final class AutomationRunner {
       dateFormats: config.dateFormats,
       dateValueKeys: config.dateValueKeys,
       groupOrder: config.groupOrder,
-    ).buildExport(name);
+    ).buildExport(name, app: config.app);
     final file = File(path);
 
     file.parent.createSync(recursive: true);

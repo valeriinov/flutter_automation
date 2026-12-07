@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,14 @@ void main() {
     _automationImportedFlowsSheet_should_markAFileThatDoesNotRead();
     _automationImportedFlowsSheet_should_exitTheWalkOfTheDeletedFlow();
     _automationImportedFlowsSheet_should_keepTheWalkOfABuildFlow();
+    _automationImportedFlowsSheet_should_showTheAppOfTheFile();
+    _automationImportedFlowsSheet_should_warnAboutAnotherBuild();
+    _automationImportedFlowsSheet_should_notWarnAboutTheSameBuild();
+    _automationImportedFlowsSheet_should_showAnUnknownBuild();
+    _automationImportedFlowsSheet_should_ignoreAMissingBuildOnOneSide();
+    _automationImportedFlowsSheet_should_warnAboutAnotherBuildNumber();
+    _automationImportedFlowsSheet_should_showTheMissingTargetsOfARejection();
+    _automationImportedFlowsSheet_should_markAFlowWhoseTargetVanished();
     _automationFlowsPage_should_hideImportWithoutAStateStore();
     _automationPanel_should_leaveImportOutOfTheStatusRow();
   });
@@ -237,9 +246,202 @@ void _automationPanel_should_leaveImportOutOfTheStatusRow() {
   });
 }
 
+const _recordedApp = AutomationCatalogueApp(version: '0.5.49', build: '254');
+
+void _automationImportedFlowsSheet_should_showTheAppOfTheFile() {
+  testWidgets('AutomationImportedFlowsSheet should show the app of the file', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      arrange: (sample) => _saveFlow(sample, 'a', app: _recordedApp),
+      until: find.text('a'),
+    );
+
+    expect(find.text('Recorded on 0.5.49 (254)'), findsOneWidget);
+  });
+}
+
+void _automationImportedFlowsSheet_should_warnAboutAnotherBuild() {
+  testWidgets('AutomationImportedFlowsSheet should warn about another build', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      appVersion: '0.5.50+255',
+      arrange: (sample) => _saveFlow(sample, 'a', app: _recordedApp),
+      until: find.text('a'),
+    );
+
+    expect(
+      find.text(sampleStrings.importedFlowOtherBuild('0.5.50', '255')),
+      findsOneWidget,
+    );
+  });
+}
+
+void _automationImportedFlowsSheet_should_notWarnAboutTheSameBuild() {
+  testWidgets(
+    'AutomationImportedFlowsSheet should not warn on the same build',
+    (tester) async {
+      await _pumpSheet(
+        tester,
+        appVersion: '0.5.49+254',
+        arrange: (sample) => _saveFlow(sample, 'a', app: _recordedApp),
+        until: find.text('a'),
+      );
+
+      expect(find.text('Recorded on 0.5.49 (254)'), findsOneWidget);
+      expect(
+        find.text(sampleStrings.importedFlowOtherBuild('0.5.49', '254')),
+        findsNothing,
+      );
+    },
+  );
+}
+
+void _automationImportedFlowsSheet_should_ignoreAMissingBuildOnOneSide() {
+  testWidgets('AutomationImportedFlowsSheet should ignore a missing build', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      appVersion: '1.2.0+1',
+      arrange: (sample) => _saveFlow(
+        sample,
+        'a',
+        app: const AutomationCatalogueApp(version: '1.2.0'),
+      ),
+      until: find.text('a'),
+    );
+
+    expect(
+      find.text(sampleStrings.importedFlowOtherBuild('1.2.0', '1')),
+      findsNothing,
+    );
+  });
+}
+
+void _automationImportedFlowsSheet_should_warnAboutAnotherBuildNumber() {
+  testWidgets(
+    'AutomationImportedFlowsSheet should warn on another build number',
+    (tester) async {
+      await _pumpSheet(
+        tester,
+        appVersion: '0.5.49+255',
+        arrange: (sample) => _saveFlow(sample, 'a', app: _recordedApp),
+        until: find.text('a'),
+      );
+
+      expect(
+        find.text(sampleStrings.importedFlowOtherBuild('0.5.49', '255')),
+        findsOneWidget,
+      );
+    },
+  );
+}
+
+void _automationImportedFlowsSheet_should_showAnUnknownBuild() {
+  testWidgets('AutomationImportedFlowsSheet should show an unknown build', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      appVersion: '0.5.50+255',
+      arrange: (sample) => _saveFlow(sample, 'a'),
+      until: find.text('a'),
+    );
+
+    expect(
+      find.text(sampleStrings.importedFlowRecordedOnUnknown),
+      findsOneWidget,
+    );
+    expect(
+      find.text(sampleStrings.importedFlowOtherBuild('0.5.50', '255')),
+      findsNothing,
+    );
+  });
+}
+
+void _automationImportedFlowsSheet_should_showTheMissingTargetsOfARejection() {
+  testWidgets('AutomationImportedFlowsSheet should list the missing targets', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      clipboard: _flowTextWithTarget('login.button.gone'),
+      targetIds: const {'login.button.signIn'},
+    );
+    await tester.tap(find.text(sampleStrings.pasteFlow));
+    await _settle(
+      tester,
+      until: find.text(
+        sampleStrings.importMissingInBuild('targets login.button.gone'),
+      ),
+    );
+
+    expect(
+      find.text(
+        sampleStrings.importMissingInBuild('targets login.button.gone'),
+      ),
+      findsOneWidget,
+    );
+  });
+}
+
+void _automationImportedFlowsSheet_should_markAFlowWhoseTargetVanished() {
+  testWidgets('AutomationImportedFlowsSheet should mark a vanished target', (
+    tester,
+  ) async {
+    await _pumpSheet(
+      tester,
+      targetIds: const {'login.button.signIn'},
+      arrange: (sample) async {
+        final text = _flowTextWithTarget('login.button.gone');
+
+        await sample.mock.stateStore?.saveImportedFlow(
+          'a',
+          jsonDecode(text) as Map<String, Object?>,
+        );
+      },
+      until: find.text('a'),
+    );
+
+    expect(find.text(sampleStrings.importedFlowSkipped), findsOneWidget);
+  });
+}
+
+String _flowTextWithTarget(String target) {
+  return jsonEncode(
+    AutomationCatalogue(
+      flows: [
+        AutomationCatalogueFlow(
+          name: 'a',
+          variants: [
+            AutomationCatalogueVariant(
+              name: 'main',
+              steps: [
+                AutomationCatalogueStep(
+                  label: 'tap',
+                  action: 'tap',
+                  finder: {'by': 'valueKey', 'value': target},
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ).toJson(),
+  );
+}
+
 String _fixtureText() => File(_fixturePath).readAsStringSync();
 
-Future<void> _saveFlow(SamplePanel sample, String name) async {
+Future<void> _saveFlow(
+  SamplePanel sample,
+  String name, {
+  AutomationCatalogueApp? app,
+}) async {
   final flow = AutomationCatalogueFlow(
     name: name,
     variants: [AutomationCatalogueVariant(name: 'main')],
@@ -247,7 +449,7 @@ Future<void> _saveFlow(SamplePanel sample, String name) async {
 
   await sample.mock.stateStore?.saveImportedFlow(
     name,
-    AutomationCatalogue(flows: [flow]).toJson(),
+    AutomationCatalogue(flows: [flow], app: app).toJson(),
   );
 }
 
@@ -295,6 +497,8 @@ Future<SamplePanel> _pumpSheet(
   Future<String?> Function(BuildContext context)? onPickFile,
   Future<void> Function(SamplePanel sample)? arrange,
   Finder? until,
+  String? appVersion,
+  Set<String>? targetIds,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);
@@ -302,7 +506,12 @@ Future<SamplePanel> _pumpSheet(
   addTearDown(tester.view.reset);
   _mockClipboard(tester, clipboard);
 
-  final sample = await createSamplePanel(tester, onPickFile: onPickFile);
+  final sample = await createSamplePanel(
+    tester,
+    onPickFile: onPickFile,
+    appVersion: appVersion,
+    targetIds: targetIds,
+  );
 
   await tester.runAsync(() => arrange?.call(sample) ?? Future<void>.value());
   await tester.pumpWidget(

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_button.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_name_row.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_sheet.dart';
 import 'package:flutter_automation_panel/src/panel/automation_flow_import.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_controller.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
 import 'package:flutter_automation_panel/src/sheets/automation_confirm_sheet.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_theme.dart';
@@ -18,8 +20,11 @@ import 'package:flutter_automation_panel/src/theme/automation_panel_theme.dart';
 ///
 /// An import or a delete sets `isRestartRequired`. The panel adds the stored
 /// flows to its catalogue when the app starts. The sheet marks a stored flow
-/// that the panel drops. A flow of the build has the same name, or the file
-/// does not read.
+/// that the panel drops. The build has a flow of that name, the flow names a
+/// target or a key the build lacks, or the file does not read.
+///
+/// Each readable file shows the app it names. The sheet warns when that app
+/// differs from `appVersion` of the definition.
 class AutomationImportedFlowsSheet extends StatefulWidget {
   /// The controller whose catalogue and state store the sheet reads.
   final AutomationPanelController controller;
@@ -40,8 +45,7 @@ class AutomationImportedFlowsSheet extends StatefulWidget {
 
 class _AutomationImportedFlowsSheetState
     extends State<AutomationImportedFlowsSheet> {
-  List<String> _names = const [];
-  Set<String> _skipped = const {};
+  List<AutomationStoredFlow> _flows = const [];
   String? _rejection;
 
   @override
@@ -78,16 +82,16 @@ class _AutomationImportedFlowsSheetState
               rejection,
               style: theme.textStyle(size: 13, color: theme.danger),
             ),
-          if (_names.isEmpty)
+          if (_flows.isEmpty)
             Text(strings.noImportedFlows, style: theme.textStyle(size: 13)),
-          for (final name in _names)
+          for (final flow in _flows)
             AutomationPanelNameRow(
-              name: name,
+              name: flow.name,
               deleteTooltip: strings.deleteImportedFlow,
-              note: _skipped.contains(name)
-                  ? strings.importedFlowSkipped
-                  : null,
-              onDelete: () => _confirmDelete(name),
+              detail: _describeApp(flow),
+              warning: _warnAboutApp(flow),
+              note: flow.isSkipped ? strings.importedFlowSkipped : null,
+              onDelete: () => _confirmDelete(flow.name),
             ),
         ],
       ),
@@ -101,17 +105,15 @@ class _AutomationImportedFlowsSheetState
       return;
     }
 
-    final names = await store.listImportedFlows();
-    final skipped = await AutomationFlowImport.listSkipped(
+    final flows = await AutomationFlowImport.listStored(
       widget.controller.definition.catalogue,
       store: store,
+      sections: widget.controller.mock.sections,
+      targetIds: widget.controller.definition.targetIds,
     );
 
     if (mounted) {
-      setState(() {
-        _names = names;
-        _skipped = skipped.toSet();
-      });
+      setState(() => _flows = flows);
     }
   }
 
@@ -141,6 +143,7 @@ class _AutomationImportedFlowsSheetState
       store: store,
       catalogue: widget.controller.definition.catalogue,
       sections: widget.controller.mock.sections,
+      targetIds: widget.controller.definition.targetIds,
     );
 
     if (!mounted) {
@@ -154,6 +157,55 @@ class _AutomationImportedFlowsSheetState
     setState(() => _rejection = _describe(result));
 
     await _reload();
+  }
+
+  String? _describeApp(AutomationStoredFlow flow) {
+    final strings = AutomationPanelStrings.of(context);
+
+    if (!flow.isReadable) {
+      return null;
+    }
+
+    return switch (flow.app) {
+      final app? => strings.importedFlowRecordedOn(app.version, app.build),
+      null => strings.importedFlowRecordedOnUnknown,
+    };
+  }
+
+  String? _warnAboutApp(AutomationStoredFlow flow) {
+    final appVersion = widget.controller.definition.appVersion;
+    final recorded = flow.app;
+
+    if (appVersion == null || recorded == null) {
+      return null;
+    }
+
+    final current = AutomationCatalogueApp.fromPubspecVersion(appVersion);
+
+    if (_isSameBuild(recorded, current)) {
+      return null;
+    }
+
+    return AutomationPanelStrings.of(
+      context,
+    ).importedFlowOtherBuild(current.version, current.build);
+  }
+
+  bool _isSameBuild(
+    AutomationCatalogueApp recorded,
+    AutomationCatalogueApp current,
+  ) {
+    return recorded.version == current.version &&
+        _isSameBuildNumber(recorded, current);
+  }
+
+  bool _isSameBuildNumber(
+    AutomationCatalogueApp recorded,
+    AutomationCatalogueApp current,
+  ) {
+    return recorded.build == null ||
+        current.build == null ||
+        recorded.build == current.build;
   }
 
   String? _describe(AutomationFlowImportResult result) {
@@ -172,6 +224,8 @@ class _AutomationImportedFlowsSheetState
       ),
       AutomationFlowImportFailure.brokenScenario =>
         strings.importBrokenScenario(result.subject),
+      AutomationFlowImportFailure.missingInBuild =>
+        strings.importMissingInBuild(result.subject),
     };
   }
 
@@ -200,6 +254,10 @@ class _AutomationImportedFlowsSheetState
   }
 
   bool _isWalkedFlow(String name) {
-    return widget.controller.walk?.flow == name && !_skipped.contains(name);
+    return widget.controller.walk?.flow == name && !_isSkipped(name);
+  }
+
+  bool _isSkipped(String name) {
+    return _flows.any((flow) => flow.name == name && flow.isSkipped);
   }
 }

@@ -93,6 +93,9 @@ final class AutomationPanelTheme extends ThemeExtension<AutomationPanelTheme> {
   /// Text of the note about a restart.
   final Color restartText = const Color(0xFF8A4A0B);
 
+  /// Text of a warning note.
+  final Color warningText = const Color(0xFF8A4A0B);
+
   /// Text and mark of success.
   final Color success = const Color(0xFF2F8F4E);
 

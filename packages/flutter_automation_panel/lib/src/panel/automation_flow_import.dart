@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_compatibility.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
 
 /// {@category Utils}
 ///
@@ -25,6 +27,10 @@ enum AutomationFlowImportFailure {
 
   /// A scenario of a variant breaks the read of a section of the mock.
   brokenScenario,
+
+  /// A step names a target, or a scenario names a mock key, that the build
+  /// lacks.
+  missingInBuild,
 }
 
 /// {@category Utils}
@@ -37,8 +43,10 @@ final class AutomationFlowImportResult {
   /// Why the import rejected the text, missing after a save.
   final AutomationFlowImportFailure? failure;
 
-  /// What the failure names: the flow, `flow/variant` for a broken scenario,
-  /// empty for the other failures.
+  /// What the failure names. A broken scenario names `flow/variant`. Missing
+  /// what the build lacks name the sorted target ids and the sorted mock
+  /// keys, as `targets a, b; mock keys section.key`. The other failures name
+  /// the flow or nothing.
   final String subject;
 
   const AutomationFlowImportResult.saved(String this.name)
@@ -74,13 +82,18 @@ abstract final class AutomationFlowImport {
   ///
   /// The [catalogue] parameter is the catalogue of the build. A flow of it
   /// outside the [groupName] group keeps its name. The [sections] parameter
-  /// lists the sections of the mock. Each scenario of the text must read
-  /// through them. A rejected text saves no file.
+  /// lists the sections of the mock. Each scenario of the text must name only
+  /// their sections and settings, and must read through them. The [targetIds]
+  /// parameter lists the target ids of the build. Each target id of a step
+  /// must be one of them or continue one after a dot. The check of the
+  /// targets runs only when [targetIds] is not `null`. A rejected text saves
+  /// no file.
   static Future<AutomationFlowImportResult> importText(
     String text, {
     required AutomationStateStore store,
     required AutomationCatalogue catalogue,
     required List<MockSection<Object?>> sections,
+    required Set<String>? targetIds,
   }) async {
     final AutomationCatalogue parsed;
 
@@ -96,7 +109,7 @@ abstract final class AutomationFlowImport {
       );
     }
 
-    final rejection = _check(parsed, catalogue, sections);
+    final rejection = _check(parsed, catalogue, sections, targetIds);
 
     if (rejection != null) {
       return rejection;
@@ -110,6 +123,7 @@ abstract final class AutomationFlowImport {
         flows: [flow],
         dateFormats: parsed.dateFormats,
         dateValueKeys: parsed.dateValueKeys,
+        app: parsed.app,
       ).toJson(),
     );
 
@@ -121,17 +135,22 @@ abstract final class AutomationFlowImport {
   ///
   /// A flow of [catalogue] wins over an imported flow of the same name.
   /// The merge drops that imported flow and each stored file that does not
-  /// read.
+  /// read. It also drops an imported flow that names a target outside
+  /// [targetIds] or a key outside [sections]. The check of the targets runs
+  /// only when [targetIds] is not `null`.
   /// The date formats of the imported files join those of [catalogue], which
   /// wins on a shared key. A `null` [store] gives [catalogue].
   static Future<AutomationCatalogue> merge(
     AutomationCatalogue catalogue, {
     required AutomationStateStore? store,
+    required List<MockSection<Object?>> sections,
+    required Set<String>? targetIds,
   }) async {
     if (store == null) {
       return catalogue;
     }
 
+    final sectionsByName = AutomationFlowCompatibility.indexSections(sections);
     final flows = [...catalogue.flows];
     final added = <AutomationCatalogueFlow>[];
     final dateFormats = <String, String>{};
@@ -141,7 +160,8 @@ abstract final class AutomationFlowImport {
       final stored = _tryRead(await store.readImportedFlow(name));
 
       for (final flow in stored?.flows ?? const <AutomationCatalogueFlow>[]) {
-        if (!flows.any((other) => other.name == flow.name)) {
+        if (!flows.any((other) => other.name == flow.name) &&
+            _isCompatible(flow, sectionsByName, targetIds)) {
           flows.add(flow);
           added.add(_inGroup(flow));
           dateFormats.addAll(stored?.dateFormats ?? const {});
@@ -166,28 +186,45 @@ abstract final class AutomationFlowImport {
     );
   }
 
-  /// Names of the imported flows of [store] that the [merge] result [merged]
-  /// does not hold. A flow of the build has the same name, or the file does
-  /// not read. A `null` [store] gives no name.
-  static Future<List<String>> listSkipped(
-    AutomationCatalogue merged, {
+  /// The imported files of [store], each with its name, whether [merge]
+  /// leaves it out of [catalogue], and the app it names.
+  ///
+  /// [merge] leaves a flow out in three cases. A flow of the build has the
+  /// same name. The flow names a target outside [targetIds] or a key outside
+  /// [sections]. The file does not read. A `null` [store] gives no file.
+  static Future<List<AutomationStoredFlow>> listStored(
+    AutomationCatalogue catalogue, {
     required AutomationStateStore? store,
+    required List<MockSection<Object?>> sections,
+    required Set<String>? targetIds,
   }) async {
     if (store == null) {
       return const [];
     }
 
-    final skipped = <String>[];
+    final sectionsByName = AutomationFlowCompatibility.indexSections(sections);
+    final files = <AutomationStoredFlow>[];
 
     for (final name in await store.listImportedFlows()) {
       final stored = _tryRead(await store.readImportedFlow(name));
 
-      if (stored == null || _isBuildFlow(merged, name)) {
-        skipped.add(name);
-      }
+      files.add(
+        AutomationStoredFlow(
+          name: name,
+          isSkipped: _isSkipped(
+            stored,
+            name,
+            catalogue,
+            sectionsByName,
+            targetIds,
+          ),
+          app: stored?.app,
+          isReadable: stored != null,
+        ),
+      );
     }
 
-    return skipped;
+    return files;
   }
 
   static Map<String, Object?> _decode(String text) {
@@ -204,6 +241,7 @@ abstract final class AutomationFlowImport {
     AutomationCatalogue parsed,
     AutomationCatalogue catalogue,
     List<MockSection<Object?>> sections,
+    Set<String>? targetIds,
   ) {
     if (parsed.flows.length != 1) {
       return const AutomationFlowImportResult.rejected(
@@ -227,6 +265,15 @@ abstract final class AutomationFlowImport {
       );
     }
 
+    final missing = _describeMissing(flow, sections, targetIds);
+
+    if (missing.isNotEmpty) {
+      return AutomationFlowImportResult.rejected(
+        AutomationFlowImportFailure.missingInBuild,
+        missing,
+      );
+    }
+
     final broken = _findBrokenVariant(flow, sections);
 
     if (broken != null) {
@@ -239,10 +286,62 @@ abstract final class AutomationFlowImport {
     return null;
   }
 
+  static String _describeMissing(
+    AutomationCatalogueFlow flow,
+    List<MockSection<Object?>> sections,
+    Set<String>? targetIds,
+  ) {
+    final targets = targetIds == null
+        ? const <String>[]
+        : AutomationFlowCompatibility.findMissingTargets(flow, targetIds);
+    final keys = AutomationFlowCompatibility.findMissingKeys(
+      flow,
+      AutomationFlowCompatibility.indexSections(sections),
+    );
+
+    return [
+      if (targets.isNotEmpty) 'targets ${targets.join(', ')}',
+      if (keys.isNotEmpty) 'mock keys ${keys.join(', ')}',
+    ].join('; ');
+  }
+
   static bool _isBuildFlow(AutomationCatalogue catalogue, String name) {
     return catalogue.flows.any(
       (flow) => flow.name == name && flow.group != groupName,
     );
+  }
+
+  static bool _isSkipped(
+    AutomationCatalogue? stored,
+    String name,
+    AutomationCatalogue catalogue,
+    Map<String, MockSection<Object?>> sectionsByName,
+    Set<String>? targetIds,
+  ) {
+    return stored == null ||
+        _isBuildFlow(catalogue, name) ||
+        !stored.flows.every(
+          (flow) => _isCompatible(flow, sectionsByName, targetIds),
+        );
+  }
+
+  static bool _isCompatible(
+    AutomationCatalogueFlow flow,
+    Map<String, MockSection<Object?>> sectionsByName,
+    Set<String>? targetIds,
+  ) {
+    final hasMissingTargets =
+        targetIds != null &&
+        AutomationFlowCompatibility.findMissingTargets(
+          flow,
+          targetIds,
+        ).isNotEmpty;
+
+    return !hasMissingTargets &&
+        AutomationFlowCompatibility.findMissingKeys(
+          flow,
+          sectionsByName,
+        ).isEmpty;
   }
 
   static String? _findBrokenVariant(
