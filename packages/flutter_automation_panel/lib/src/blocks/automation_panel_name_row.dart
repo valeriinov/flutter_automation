@@ -22,12 +22,21 @@ class AutomationPanelNameRow extends StatelessWidget {
   /// Line under the name, missing when the row needs none.
   final String? note;
 
+  /// Quiet line under the name, missing when the row needs none.
+  final String? detail;
+
+  /// Warning line under the name, missing when the row needs none. It does
+  /// not hide the row.
+  final String? warning;
+
   const AutomationPanelNameRow({
     required this.name,
     required this.deleteTooltip,
     required this.onDelete,
     this.onPressed,
     this.note,
+    this.detail,
+    this.warning,
     super.key,
   });
 
@@ -35,6 +44,8 @@ class AutomationPanelNameRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = AutomationPanelTheme.of(context);
     final note = this.note;
+    final detail = this.detail;
+    final warning = this.warning;
     final isHidden = note != null;
     final label = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -44,6 +55,16 @@ class AutomationPanelNameRow extends StatelessWidget {
         spacing: 4,
         children: [
           Text(name, style: theme.textStyle(size: 15, weight: FontWeight.w600)),
+          if (detail != null)
+            Text(
+              detail,
+              style: theme.textStyle(size: 12, color: theme.textSecondary),
+            ),
+          if (warning != null)
+            Text(
+              warning,
+              style: theme.textStyle(size: 12, color: theme.warningText),
+            ),
           if (note != null)
             Text(note, style: theme.textStyle(size: 12, color: theme.danger)),
         ],

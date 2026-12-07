@@ -179,6 +179,8 @@ void main() {
     _automationRunner_should_refuseAnExportWithTheCatalogueOption();
     _automationRunner_should_refuseAnExportWithTheCheckFlag();
     _automationRunner_should_exportAStateOnlyFlow();
+    _automationRunner_should_exportTheAppOfThePubspec();
+    _automationRunner_should_exportNoAppWithoutAVersion();
   });
 }
 
@@ -405,5 +407,39 @@ void _automationRunner_should_exportAStateOnlyFlow() {
 
     expect(flow.variants.single.steps, isEmpty);
     expect(flow.fork, isNull);
+  });
+}
+
+void _automationRunner_should_exportTheAppOfThePubspec() {
+  test('AutomationRunner should export the app of the pubspec', () async {
+    final paths = _prepare(_recordings('exported'));
+    final config = AutomationRunnerConfig.fromPubspec(
+      'name: sample_app\nversion: 0.5.49+254\n',
+    );
+
+    await AutomationRunner.fromDefinitions(
+      ['exported', '--qa-export', paths.out, '--recordings', paths.recordings],
+      config: config,
+      flows: [_login(name: 'exported', isInQaCatalogue: false)],
+    ).run();
+
+    expect(_read(paths.out)['app'], {'version': '0.5.49', 'build': '254'});
+    expect(
+      AutomationCatalogue.fromJson(_read(paths.out)).app?.label,
+      '0.5.49+254',
+    );
+  });
+}
+
+void _automationRunner_should_exportNoAppWithoutAVersion() {
+  test('AutomationRunner should export no app without a version', () async {
+    final paths = _prepare(_recordings('exported'));
+
+    await _runRunner(
+      ['exported', '--qa-export', paths.out, '--recordings', paths.recordings],
+      [_login(name: 'exported', isInQaCatalogue: false)],
+    );
+
+    expect(_read(paths.out).containsKey('app'), isFalse);
   });
 }

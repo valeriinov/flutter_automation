@@ -20,16 +20,21 @@ section. A **QA build** of `none` means that the project has no QA panel. Stop
 then. **Task flows** of `none` means that the project has no folder and no
 command for task flows. Stop then, and ask the user to set the field up.
 
-Four facts decide most sessions:
+Five facts decide most sessions:
 
 - **The file comes from a walk.** `--qa-export` reads the recordings that
   `--record` wrote. A variant with no passed recording stops the export.
 - **The flow stays out of the app.** The flow source lives where **Task flows**
   names, never in the **Flows folder**. The QA catalogue and the checks of the
   project never see it.
-- **The tester's build must know the flow.** The file names targets, blocks and
-  mock keys. Export from a build of the same version as the QA build of the
-  tester. A newer build can hold a target that the tester's build lacks.
+- **The tester's build must know the flow.** The file names targets and mock
+  keys. Export from a build of the same version and the same build number as the QA
+  build of the tester.
+  A newer build can hold a target that the tester's build lacks. The panel
+  rejects such a file.
+- **The file carries the version.** `--qa-export` writes the `version:` of the
+  project `pubspec.yaml` as `app`, with the version and the build number. The
+  sheet of the tester shows it.
 - **A flow name replaces.** The panel replaces an imported flow of the same
   name. The panel rejects a name that a flow of the build already has. Give the
   flow a name that the build does not use.
@@ -127,8 +132,8 @@ or a mock key lands there, and the walk starts again.
 
 Give the tester the file and these instructions:
 
-1. Install the QA build of the same version as the build that exported the
-   file.
+1. Install the QA build of the same version and build number as the build that
+   exported the file. Both stand in the file.
 2. Open the QA panel and tap `Import` above the search field of the Flows tab.
 3. Tap `Paste` after you copy the text of the file, or tap `Choose file`.
    `Choose file` shows only when the app gives the panel a file picker.
@@ -137,6 +142,13 @@ Give the tester the file and these instructions:
 5. Import the file again to replace the flow. When the task ends, delete the
    flow in the same sheet.
 
+The sheet of imported flows shows `Recorded on <version> (<build>)` under each
+flow. A file with no build number shows `Recorded on <version>`. A file with no
+version shows `Recorded on an unknown build`. The sheet warns when the version
+or the build number differs from the build of the tester. The panel compares the
+build numbers only when both sides have one. The warning shows the app version as
+`<version> (<build>)`. The flow stays usable.
+
 The panel states the cause when it rejects a file. These causes exist:
 
 - the text is no JSON;
@@ -144,10 +156,16 @@ The panel states the cause when it rejects a file. These causes exist:
 - the file holds no flow or more than one flow;
 - the name cannot name a file;
 - the build has a flow of this name;
+- the flow needs targets or mock keys that the build lacks, and the panel
+  lists the ids and the keys;
 - a scenario does not fit the mock of the build.
 
+The check reads the `valueKey` finders of the form `<scope>.<type>.<name>`. It
+does not read the `localeKey`, `text`, `calendarDay` and `dateText` finders.
+
 A flow of the build can get the name of an imported flow after an update. The
-imported flow then stays hidden, and the sheet marks it.
+imported flow then stays hidden, and the sheet marks it. The sheet marks a
+stored flow too when a newer build lacks one of its targets or keys.
 
 ## 7. Verify
 

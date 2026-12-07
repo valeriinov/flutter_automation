@@ -114,6 +114,20 @@ final class MockSection<S> {
     };
   }
 
+  /// The keys of [sectionJson] that the section drops.
+  ///
+  /// The section drops a key when its value is not `null` and the settings
+  /// that [fromJson] reads out of [sectionJson] write no such key back
+  /// through `toJson`.
+  Set<String> droppedKeys(Map<String, Object?> sectionJson) {
+    final kept = _encode(fromJson(sectionJson)).keys;
+
+    return {
+      for (final MapEntry(:key, :value) in sectionJson.entries)
+        if (value != null && !kept.contains(key)) key,
+    };
+  }
+
   /// Whether [next] differs from [current] in a key of [restartKeys].
   ///
   /// The comparison reads the settings of the section out of both scenario

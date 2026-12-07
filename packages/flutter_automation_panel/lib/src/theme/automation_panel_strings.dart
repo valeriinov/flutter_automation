@@ -160,10 +160,15 @@ class AutomationPanelStrings {
       'The flow leaves the panel when the app starts again. You cannot get it '
       'back.';
 
-  /// Mark of an imported flow that the panel leaves out: the build has a flow
-  /// of its name, or the file does not read.
+  /// Mark of an imported flow that the panel leaves out. The build has a flow
+  /// of its name, the build lacks a target or a key of the flow, or the file
+  /// does not read.
   String get importedFlowSkipped =>
-      'Hidden: the build has a flow of this name, or the file does not read';
+      'Hidden: the build has a flow of this name, the build lacks a target or '
+      'a key of the flow, or the file does not read';
+
+  /// Line of an imported flow whose file names no app.
+  String get importedFlowRecordedOnUnknown => 'Recorded on an unknown build';
 
   /// Why an import failed: the text is no JSON object.
   String get importNotJson => 'The text is no JSON object.';
@@ -433,6 +438,31 @@ class AutomationPanelStrings {
   /// does not fit the mock of this build.
   String importBrokenScenario(String variant) {
     return 'The scenario of "$variant" does not fit the mock of this build.';
+  }
+
+  /// Why an import failed: the flow names what this build lacks. The
+  /// [missing] text lists the targets and the mock keys, such as
+  /// `targets a, b; mock keys section.key`.
+  String importMissingInBuild(String missing) {
+    return 'This build lacks: $missing.';
+  }
+
+  /// Line of an imported flow: the [version] and the [build] of the app that
+  /// the file names. The [build] is `null` when the app has none.
+  String importedFlowRecordedOn(String version, String? build) {
+    return 'Recorded on ${_appLabel(version, build)}';
+  }
+
+  /// Warning of an imported flow recorded on another app than this build,
+  /// whose [version] and [build] the parameters give. The [build] is `null`
+  /// when the build has none.
+  String importedFlowOtherBuild(String version, String? build) {
+    return 'This build is ${_appLabel(version, build)}. '
+        'The flow may not fit it.';
+  }
+
+  String _appLabel(String version, String? build) {
+    return build == null ? version : '$version ($build)';
   }
 
   /// Title of the sheet that asks to reset the mock, with [changes] that

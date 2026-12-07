@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0
+
+- `--qa-export <file>` writes the `app` field from the `version:` of the
+  project `pubspec.yaml`, through `AutomationCatalogueApp.fromPubspecVersion`.
+- `AutomationCatalogueBuilder.buildExport` takes `app`.
+
 ## 0.17.0
 
 - `--qa-export <file>` with a flow name and `--recordings <dir>` writes one flow

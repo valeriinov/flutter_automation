@@ -39,6 +39,8 @@ final controller = AutomationPanelController(
     mock: mock,
     catalogue: catalogue ?? const AutomationCatalogue(),
     isRestartRequired: bootstrap.isRestartRequired,
+    targetIds: appTargetIds,
+    appVersion: '${packageInfo.version}+${packageInfo.buildNumber}',
     sections: [
       AutomationSectionPanel.fromSection(catalogSection, api: catalogApi),
     ],
@@ -248,31 +250,68 @@ store.
   only when the definition has `onPickFile`. The callback gets the context of
   the sheet and returns the text of the chosen file, or `null` when the tester
   chooses none. `AutomationPanelDefinition.standard` takes it as a parameter.
-- The sheet lists the imported flows. It marks a stored file that does not
-  read. A bin icon deletes a flow after the tester confirms. A delete of the
-  flow of the running walk ends the walk.
+- The sheet lists the imported flows. Under each name it shows `Recorded on
+  <version> (<build>)`, `Recorded on <version>` when the file has no build, or
+  `Recorded on an unknown build` when the file has no `app`. It warns when the
+  version of the file differs from the version of `appVersion`, or when the
+  build differs and both sides have one. The warning shows the app version as
+  `<version> (<build>)`. The warning does not hide the flow. The sheet marks a
+  stored file that does not read, or that fails the check below. A bin icon
+  deletes a flow after the tester confirms. A delete of the flow of the running
+  walk ends the walk.
 - An import or a delete sets `isRestartRequired`. The flow appears in or leaves
   the panel when the app starts again.
 
+`AutomationPanelDefinition` and `.standard` take two parameters: `targetIds` for
+the check and `appVersion` for the warning.
+
+- `targetIds` is the set of the ids of every automation target of the build.
+  With `null`, the import checks no target.
+- `appVersion` is the version and the build number of the build, as
+  `<version>+<build>`. The app reads both at runtime, for example from a
+  `packageInfo` value, and never writes a literal. With `null`, the sheet shows
+  no warning.
+
 `AutomationFlowImport` does the work:
 
-- `importText(text, store:, catalogue:, sections:)` checks the text and saves
-  the file in the state store, in `imported/`. A file holds exactly one flow.
-  A flow of the same name replaces the old one. It returns an `AutomationFlowImportResult`. A rejected
-  text saves no file and names an `AutomationFlowImportFailure`: `notJson`,
-  `otherVersion`, `flowCount` (no flow or more than one), `invalidName`,
-  `nameTaken` or `brokenScenario`.
-- `merge(catalogue, {required AutomationStateStore? store})` adds the imported
-  flows to the catalogue in the group `Imported`. It also adds the
-  `dateFormats` and the `dateValueKeys` of the imported files. The build wins
-  over an imported flow of the same name and over an imported date format of
-  the same key. A `null` store returns the catalogue. Call it after
-  `AutomationCatalogueAsset.load`:
+- `importText(text, {required store, required catalogue, required sections,
+  required Set<String>? targetIds})` checks the text and saves the file in
+  the state store, in `imported/`. A file holds exactly one flow. A flow of the
+  same name replaces the old one. It returns an `AutomationFlowImportResult`.
+  A rejected text saves no file and names an `AutomationFlowImportFailure`:
+  `notJson`, `otherVersion`, `flowCount` (no flow or more than one),
+  `invalidName`, `nameTaken`, `missingInBuild` or `brokenScenario`. The
+  `subject` of `missingInBuild` reads `targets <ids>; mock keys <keys>`, with a
+  key as `key` or `section.key`. A group with nothing missing is left out.
+  `AutomationPanelStrings.importMissingInBuild` shows it as "This build lacks:
+  <subject>.".
+- `merge(catalogue, {required store, required sections, required targetIds})`
+  adds the imported flows to the catalogue in the group `Imported`. It also
+  adds the `dateFormats` and the `dateValueKeys` of the imported files. The
+  build wins over an imported flow of the same name and over an imported date
+  format of the same key. It leaves out a stored flow that fails the check
+  below, such as a flow whose target a new build removed. A `null` store
+  returns the catalogue. Call it after `AutomationCatalogueAsset.load`:
   `AutomationFlowImport.merge(catalogue ?? const AutomationCatalogue(),
-  store: mock.stateStore)`.
-- `listSkipped(merged, {required AutomationStateStore? store})` names the
-  imported flows that the merge left out. A `null` store returns an empty
-  list. The sheet marks them.
+  store: mock.stateStore, sections: mock.sections, targetIds: targetIds)`.
+- `listStored(catalogue, {required store, required sections, required
+  Set<String>? targetIds})` gives a `List<AutomationStoredFlow>`, one for each
+  imported file. It has `name`, `isSkipped` (`merge` leaves the flow out of
+  `catalogue`), `app` (an `AutomationCatalogueApp`, `null` for a file without
+  `app`) and `isReadable` (`false` for a file that does not read). A `null` store returns an empty list. The sheet marks the
+  skipped flows.
+
+The check reads the steps and the scenarios of all variants of the flow:
+
+- A `valueKey` of the form `<scope>.<type>.<name>` is a target id, also
+  inside `descendant` and `ancestor`. It passes when it equals an id of
+  `targetIds` or continues one after a dot, as a data tail does. A `valueKey`
+  with fewer than three dot-separated parts is not checked.
+- The finders `localeKey`, `text`, `calendarDay` and `dateText` are not checked.
+  A `calendarDay` or `dateText` target is composed only during the walk.
+- A top-level key of a scenario is the name of a section or a transport key
+  of `MockScenario`. A key that is neither is missing. A key inside a section is
+  missing when the section drops it on read (`MockSection.droppedKeys`).
 
 The title of the group `Imported` and the title of the sheet come from
 `AutomationPanelStrings`. The

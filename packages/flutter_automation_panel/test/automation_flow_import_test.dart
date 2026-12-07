@@ -11,10 +11,32 @@ import 'test_utils/sample_panel.dart';
 const _fixturePath = 'test/fixtures/exported_flow.json';
 const _fixtureFlowName = 'exportedLogin';
 
-final _countSection = MockSection<int>(
+final class _Count {
+  final int count;
+
+  const _Count(this.count);
+
+  Map<String, Object?> toJson() => {'count': count};
+}
+
+final class _Note {
+  final String? note;
+
+  const _Note(this.note);
+
+  Map<String, Object?> toJson() => {if (note != null) 'note': note};
+}
+
+final _noteSection = MockSection<_Note>(
+  name: 'notes',
+  title: const AutomationLocalizedText({'en': 'Notes'}),
+  fromJson: (json) => _Note(json['note'] as String?),
+);
+
+final _countSection = MockSection<_Count>(
   name: 'items',
   title: const AutomationLocalizedText({'en': 'Items'}),
-  fromJson: (json) => json['count'] as int? ?? 0,
+  fromJson: (json) => _Count(json['count'] as int? ?? 0),
 );
 
 late Directory _directory;
@@ -42,7 +64,22 @@ void main() {
     _merge_should_leaveOutAFileThatDoesNotRead();
     _merge_should_joinTheDateFormatsOfTheImportedFiles();
     _merge_should_giveTheCatalogueWithoutAStore();
-    _listSkipped_should_nameAFileThatDoesNotRead();
+    _listStored_should_nameAFileThatDoesNotRead();
+    _importText_should_rejectAMissingTarget();
+    _importText_should_acceptATargetWithADataTail();
+    _importText_should_acceptTargetsInsideDescendantAndAncestor();
+    _importText_should_rejectAMissingTargetInsideDescendant();
+    _importText_should_skipAValueKeyOfAnotherForm();
+    _importText_should_notCheckTargetsWithoutTargetIds();
+    _importText_should_rejectAnUnknownSection();
+    _importText_should_acceptTheTransportKeys();
+    _importText_should_rejectAnUnknownSetting();
+    _merge_should_skipAStoredFlowWhoseTargetVanished();
+    _merge_should_skipAStoredFlowWhoseSettingVanished();
+    _listStored_should_giveTheAppOfEachReadableFile();
+    _importText_should_listMissingTargetsAndKeysTogether();
+    _importText_should_acceptANullableSettingThatNoProfileWrites();
+    _importText_should_rejectAValueKeyPastTheDotBoundary();
   });
 }
 
@@ -64,17 +101,47 @@ AutomationCatalogueFlow _flow(
   );
 }
 
+final _sections = [authSection, _countSection, _noteSection];
+
 Future<AutomationFlowImportResult> _import(
   String text, {
   AutomationCatalogue catalogue = const AutomationCatalogue(),
+  Set<String>? targetIds,
 }) {
   return AutomationFlowImport.importText(
     text,
     store: _store,
     catalogue: catalogue,
-    sections: [authSection, _countSection],
+    sections: _sections,
+    targetIds: targetIds,
   );
 }
+
+AutomationCatalogueFlow _flowWithFinders(
+  String name,
+  List<Map<String, Object?>> finders, {
+  Map<String, Object?> scenario = const {},
+}) {
+  return AutomationCatalogueFlow(
+    name: name,
+    variants: [
+      AutomationCatalogueVariant(
+        name: 'main',
+        scenario: scenario,
+        steps: [
+          for (final finder in finders)
+            AutomationCatalogueStep(
+              label: 'step',
+              action: 'tap',
+              finder: finder,
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+Map<String, Object?> _byKey(String key) => {'by': 'valueKey', 'value': key};
 
 void _importText_should_acceptTheExportedFlowFixture() {
   test('importText should accept the exported flow fixture', () async {
@@ -180,6 +247,8 @@ void _importText_should_replaceTheFlowOfTheSameName() {
       catalogue: await AutomationFlowImport.merge(
         const AutomationCatalogue(),
         store: _store,
+        sections: _sections,
+        targetIds: null,
       ),
     );
 
@@ -211,6 +280,8 @@ void _merge_should_addTheImportedFlowsInTheirGroup() {
     final merged = await AutomationFlowImport.merge(
       sampleCatalogue,
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
     final imported = merged.flows.firstWhere(
@@ -225,10 +296,7 @@ void _merge_should_addTheImportedFlowsInTheirGroup() {
       ...sampleCatalogue.groups.map((group) => group.name),
       'Imported',
     ]);
-    expect(
-      await AutomationFlowImport.listSkipped(merged, store: _store),
-      isEmpty,
-    );
+    expect(await _listSkipped(merged, store: _store, targetIds: null), isEmpty);
   });
 }
 
@@ -248,7 +316,12 @@ void _merge_should_skipAnImportedFlowOfABuildName() {
       ],
     );
 
-    final merged = await AutomationFlowImport.merge(upgraded, store: _store);
+    final merged = await AutomationFlowImport.merge(
+      upgraded,
+      store: _store,
+      sections: _sections,
+      targetIds: null,
+    );
 
     final named = merged.flows.where((flow) => flow.name == _fixtureFlowName);
 
@@ -258,7 +331,7 @@ void _merge_should_skipAnImportedFlowOfABuildName() {
       merged.groups.map((group) => group.name),
       isNot(contains('Imported')),
     );
-    expect(await AutomationFlowImport.listSkipped(merged, store: _store), [
+    expect(await _listSkipped(merged, store: _store, targetIds: null), [
       _fixtureFlowName,
     ]);
   });
@@ -269,6 +342,8 @@ void _merge_should_workOverAnEmptyCatalogue() {
     final empty = await AutomationFlowImport.merge(
       const AutomationCatalogue(),
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
     await _import(_fixtureText());
@@ -276,6 +351,8 @@ void _merge_should_workOverAnEmptyCatalogue() {
     final merged = await AutomationFlowImport.merge(
       const AutomationCatalogue(),
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
     expect(empty.flows, isEmpty);
@@ -291,6 +368,8 @@ void _merge_should_leaveOutAFileThatDoesNotRead() {
     final merged = await AutomationFlowImport.merge(
       const AutomationCatalogue(),
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
     expect(merged.flows, isEmpty);
@@ -314,6 +393,8 @@ void _merge_should_joinTheDateFormatsOfTheImportedFiles() {
         dateValueKeys: {'since': 'build'},
       ),
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
     expect(merged.dateFormats, {'short': 'dd.MM', 'long': 'build'});
@@ -326,10 +407,13 @@ void _merge_should_giveTheCatalogueWithoutAStore() {
     final merged = await AutomationFlowImport.merge(
       sampleCatalogue,
       store: null,
+      sections: _sections,
+      targetIds: null,
     );
-    final skipped = await AutomationFlowImport.listSkipped(
+    final skipped = await _listSkipped(
       sampleCatalogue,
       store: null,
+      targetIds: null,
     );
 
     expect(merged, same(sampleCatalogue));
@@ -337,18 +421,338 @@ void _merge_should_giveTheCatalogueWithoutAStore() {
   });
 }
 
-void _listSkipped_should_nameAFileThatDoesNotRead() {
-  test('listSkipped should name a file that does not read', () async {
+void _listStored_should_nameAFileThatDoesNotRead() {
+  test('listStored should name a file that does not read', () async {
     await _import(_fixtureText());
     await _store.saveImportedFlow('broken', const {'version': 1});
 
     final merged = await AutomationFlowImport.merge(
       const AutomationCatalogue(),
       store: _store,
+      sections: _sections,
+      targetIds: null,
     );
 
-    expect(await AutomationFlowImport.listSkipped(merged, store: _store), [
+    expect(await _listSkipped(merged, store: _store, targetIds: null), [
       'broken',
     ]);
+  });
+}
+
+Future<List<String>> _listSkipped(
+  AutomationCatalogue catalogue, {
+  required AutomationStateStore? store,
+  required Set<String>? targetIds,
+}) async {
+  final stored = await AutomationFlowImport.listStored(
+    catalogue,
+    store: store,
+    sections: _sections,
+    targetIds: targetIds,
+  );
+
+  return [
+    for (final flow in stored)
+      if (flow.isSkipped) flow.name,
+  ];
+}
+
+const _targetIds = {'login.button.signIn', 'parcels.tile.parcel'};
+
+Future<AutomationFlowImportResult> _importFlow(AutomationCatalogueFlow flow) {
+  return _import(_catalogueText([flow]), targetIds: _targetIds);
+}
+
+void _importText_should_rejectAMissingTarget() {
+  test('importText should reject a missing target', () async {
+    final result = await _importFlow(
+      _flowWithFinders('a', [
+        _byKey('login.button.signIn'),
+        _byKey('login.button.gone'),
+        _byKey('login.field.alsoGone'),
+      ]),
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(result.subject, 'targets login.button.gone, login.field.alsoGone');
+    expect(await _store.listImportedFlows(), isEmpty);
+  });
+}
+
+void _importText_should_acceptATargetWithADataTail() {
+  test('importText should accept a target with a data tail', () async {
+    final result = await _importFlow(
+      _flowWithFinders('a', [_byKey('parcels.tile.parcel.303')]),
+    );
+
+    expect(result.isSaved, isTrue);
+  });
+}
+
+void _importText_should_acceptTargetsInsideDescendantAndAncestor() {
+  test('importText should accept known targets inside relations', () async {
+    final result = await _importFlow(
+      _flowWithFinders('a', [
+        {
+          'by': 'descendant',
+          'of': _byKey('parcels.tile.parcel.1'),
+          'matching': _byKey('login.button.signIn'),
+        },
+      ]),
+    );
+
+    expect(result.isSaved, isTrue);
+  });
+}
+
+void _importText_should_rejectAMissingTargetInsideDescendant() {
+  test('importText should reject a missing target inside a relation', () async {
+    final descendant = await _importFlow(
+      _flowWithFinders('a', [
+        {
+          'by': 'descendant',
+          'of': _byKey('parcels.tile.parcel.1'),
+          'matching': _byKey('login.button.gone'),
+        },
+      ]),
+    );
+    final ancestor = await _importFlow(
+      _flowWithFinders('b', [
+        {
+          'by': 'ancestor',
+          'of': _byKey('login.field.gone'),
+          'matching': _byKey('parcels.tile.parcel.1'),
+        },
+      ]),
+    );
+
+    expect(descendant.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(descendant.subject, 'targets login.button.gone');
+    expect(ancestor.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(ancestor.subject, 'targets login.field.gone');
+  });
+}
+
+void _importText_should_skipAValueKeyOfAnotherForm() {
+  test('importText should skip a value key of another form', () async {
+    final result = await _importFlow(
+      _flowWithFinders('a', [
+        _byKey('messaging:mock-order-9001'),
+        _byKey('login.phone'),
+      ]),
+    );
+
+    expect(result.isSaved, isTrue);
+  });
+}
+
+void _importText_should_notCheckTargetsWithoutTargetIds() {
+  test('importText should not check targets without target ids', () async {
+    final result = await _import(
+      _catalogueText([
+        _flowWithFinders('a', [_byKey('login.button.gone')]),
+      ]),
+    );
+
+    expect(result.isSaved, isTrue);
+  });
+}
+
+void _importText_should_rejectAnUnknownSection() {
+  test('importText should reject an unknown section', () async {
+    final result = await _import(
+      _catalogueText([
+        _flow(
+          'a',
+          scenario: const {
+            'wallet': {'count': 1},
+            'zeta': 1,
+          },
+        ),
+      ]),
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(result.subject, 'mock keys wallet, zeta');
+    expect(await _store.listImportedFlows(), isEmpty);
+  });
+}
+
+void _importText_should_acceptTheTransportKeys() {
+  test('importText should accept the transport keys', () async {
+    final result = await _import(
+      _catalogueText([
+        _flow(
+          'a',
+          scenario: const {
+            'latency': 'slow',
+            'latencySeed': 1,
+            'failures': <Object?>[],
+            'latencies': <String, Object?>{},
+          },
+        ),
+      ]),
+    );
+
+    expect(result.isSaved, isTrue);
+  });
+}
+
+void _importText_should_rejectAnUnknownSetting() {
+  test('importText should reject an unknown setting', () async {
+    final result = await _import(
+      _catalogueText([
+        _flow(
+          'a',
+          scenario: const {
+            'items': {'count': 1, 'gone': true},
+          },
+        ),
+      ]),
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(result.subject, 'mock keys items.gone');
+  });
+}
+
+Future<AutomationCatalogue> _mergeStored(
+  AutomationCatalogueFlow flow, {
+  required Set<String>? targetIds,
+}) async {
+  await _store.saveImportedFlow(
+    flow.name,
+    AutomationCatalogue(flows: [flow]).toJson(),
+  );
+
+  return AutomationFlowImport.merge(
+    const AutomationCatalogue(),
+    store: _store,
+    sections: _sections,
+    targetIds: targetIds,
+  );
+}
+
+void _merge_should_skipAStoredFlowWhoseTargetVanished() {
+  test('merge should skip a stored flow whose target vanished', () async {
+    final flow = _flowWithFinders('a', [_byKey('login.button.gone')]);
+
+    final merged = await _mergeStored(flow, targetIds: _targetIds);
+    final unchecked = await _mergeStored(flow, targetIds: null);
+
+    expect(merged.flows, isEmpty);
+    expect(await _listSkipped(merged, store: _store, targetIds: _targetIds), [
+      'a',
+    ]);
+    expect(unchecked.flows.map((flow) => flow.name), ['a']);
+  });
+}
+
+void _merge_should_skipAStoredFlowWhoseSettingVanished() {
+  test('merge should skip a stored flow whose setting vanished', () async {
+    final merged = await _mergeStored(
+      _flow(
+        'a',
+        scenario: const {
+          'items': {'gone': true},
+        },
+      ),
+      targetIds: null,
+    );
+
+    expect(merged.flows, isEmpty);
+    expect(await _listSkipped(merged, store: _store, targetIds: null), ['a']);
+  });
+}
+
+void _listStored_should_giveTheAppOfEachReadableFile() {
+  test('listStored should give the app of each readable file', () async {
+    await _store.saveImportedFlow(
+      'recorded',
+      AutomationCatalogue(
+        flows: [_flow('recorded')],
+        app: const AutomationCatalogueApp(version: '0.5.49', build: '254'),
+      ).toJson(),
+    );
+    await _store.saveImportedFlow(
+      'unknown',
+      AutomationCatalogue(flows: [_flow('unknown')]).toJson(),
+    );
+    await _store.saveImportedFlow('broken', const {'version': 1});
+
+    final stored = await AutomationFlowImport.listStored(
+      const AutomationCatalogue(),
+      store: _store,
+      sections: _sections,
+      targetIds: null,
+    );
+
+    final apps = {for (final flow in stored) flow.name: flow.app};
+
+    expect(apps.keys, unorderedEquals(['recorded', 'unknown', 'broken']));
+    expect(apps['recorded']?.label, '0.5.49+254');
+    expect(apps['unknown'], isNull);
+    expect(apps['broken'], isNull);
+  });
+}
+
+void _importText_should_listMissingTargetsAndKeysTogether() {
+  test('importText should list missing targets and keys together', () async {
+    final result = await _import(
+      _catalogueText([
+        _flowWithFinders(
+          'a',
+          [_byKey('login.button.gone'), _byKey('login.field.alsoGone')],
+          scenario: const {
+            'items': {'count': 1, 'gone': true},
+            'zeta': 1,
+          },
+        ),
+      ]),
+      targetIds: _targetIds,
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(
+      result.subject,
+      'targets login.button.gone, login.field.alsoGone; '
+      'mock keys items.gone, zeta',
+    );
+  });
+}
+
+void _importText_should_acceptANullableSettingThatNoProfileWrites() {
+  test(
+    'importText should accept a nullable setting no profile writes',
+    () async {
+      final result = await _import(
+        _catalogueText([
+          _flow(
+            'a',
+            scenario: const {
+              'notes': {'note': 'hello'},
+            },
+          ),
+        ]),
+      );
+
+      expect(result.isSaved, isTrue);
+    },
+  );
+}
+
+void _importText_should_rejectAValueKeyPastTheDotBoundary() {
+  test('importText should reject a value key past the dot boundary', () async {
+    final sibling = await _importFlow(
+      _flowWithFinders('a', [_byKey('parcels.tile.parcelX')]),
+    );
+    final other = await _importFlow(
+      _flowWithFinders('b', [_byKey('parcels.tile.gone.1')]),
+    );
+
+    expect(sibling.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(sibling.subject, 'targets parcels.tile.parcelX');
+    expect(other.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(other.subject, 'targets parcels.tile.gone.1');
   });
 }

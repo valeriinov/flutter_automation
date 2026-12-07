@@ -77,14 +77,16 @@ final class AutomationCatalogueBuilder {
 
   /// The catalogue of the one flow [name], whatever its `isInQaCatalogue` says.
   ///
-  /// The fork stands where [build] puts it. The steps carry no requests.
-  AutomationCatalogue buildExport(String name) {
-    return _assemble([name], isWithRequests: false);
+  /// The fork stands where [build] puts it. The steps carry no requests. The
+  /// [app] parameter is the app that the file names.
+  AutomationCatalogue buildExport(String name, {AutomationCatalogueApp? app}) {
+    return _assemble([name], isWithRequests: false, app: app);
   }
 
   AutomationCatalogue _assemble(
     List<String> names, {
     required bool isWithRequests,
+    AutomationCatalogueApp? app,
   }) {
     final flows = <AutomationCatalogueFlow>[];
     final groups = <String, AutomationCatalogueGroup>{};
@@ -106,6 +108,7 @@ final class AutomationCatalogueBuilder {
       flows: flows,
       dateFormats: _dateFormats,
       dateValueKeys: _dateValueKeys,
+      app: app,
     );
   }
 

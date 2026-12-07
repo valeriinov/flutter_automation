@@ -69,6 +69,20 @@ final class AutomationPanelDefinition {
   /// it is missing.
   final Future<String?> Function(BuildContext context)? onPickFile;
 
+  /// The ids of every automation target of the build.
+  ///
+  /// The import rejects a flow that names a target outside them.
+  /// The imported flows sheet marks such a stored flow.
+  /// `AutomationFlowImport.merge` drops it when it gets the same set.
+  /// The import accepts a `valueKey` that continues an id after a dot.
+  /// The import checks no target when this is missing.
+  final Set<String>? targetIds;
+
+  /// The version of the build, `<version>+<build>` as the `version:` of its
+  /// `pubspec.yaml` writes it. The imported flows sheet warns about a flow
+  /// recorded on another one. The sheet warns about none when it is missing.
+  final String? appVersion;
+
   /// What the player reads a step with, and how fast it moves.
   final AutomationPlayerSettings playerSettings;
 
@@ -94,6 +108,8 @@ final class AutomationPanelDefinition {
     this.strings = const AutomationPanelStrings(),
     this.onShare,
     this.onPickFile,
+    this.targetIds,
+    this.appVersion,
     this.playerSettings = const AutomationPlayerSettings(),
     this.readEndpointResolver,
     this.sections = const [],
@@ -117,6 +133,8 @@ final class AutomationPanelDefinition {
     List<AutomationSectionPanel> sections = const [],
     FutureOr<void> Function(BuildContext context, File report)? onShare,
     Future<String?> Function(BuildContext context)? onPickFile,
+    Set<String>? targetIds,
+    String? appVersion,
     List<String> backendErrorCodes = const [],
     Map<String, Set<int>> backendErrorStatusCodes = const {},
     AutomationPlayerSettings playerSettings = const AutomationPlayerSettings(),
@@ -137,6 +155,8 @@ final class AutomationPanelDefinition {
       strings: strings,
       onShare: onShare,
       onPickFile: onPickFile,
+      targetIds: targetIds,
+      appVersion: appVersion,
       playerSettings: playerSettings,
       readEndpointResolver: readEndpointResolver,
       sections: sections,

@@ -70,6 +70,55 @@ final class AutomationCatalogueGroup {
 
 /// {@category Utils}
 ///
+/// The app that a catalogue file comes from: the `version:` of its
+/// `pubspec.yaml`, `<version>+<build>`.
+final class AutomationCatalogueApp {
+  static const _versionKey = 'version';
+  static const _buildKey = 'build';
+
+  /// The part of the `version:` before the `+`.
+  final String version;
+
+  /// The part of the `version:` after the `+`, missing when it has none.
+  final String? build;
+
+  const AutomationCatalogueApp({required this.version, this.build});
+
+  /// Reads the app out of [json].
+  factory AutomationCatalogueApp.fromJson(Map<String, Object?> json) {
+    return AutomationCatalogueApp(
+      version: CatalogueJson.tryString(json, _versionKey) ?? '',
+      build: CatalogueJson.tryString(json, _buildKey),
+    );
+  }
+
+  /// Reads the app out of the text of a `version:` of a `pubspec.yaml`, such
+  /// as `0.5.49+254`.
+  factory AutomationCatalogueApp.fromPubspecVersion(String pubspecVersion) {
+    final separator = pubspecVersion.indexOf('+');
+
+    if (separator < 0) {
+      return AutomationCatalogueApp(version: pubspecVersion);
+    }
+
+    return AutomationCatalogueApp(
+      version: pubspecVersion.substring(0, separator),
+      build: pubspecVersion.substring(separator + 1),
+    );
+  }
+
+  /// The version in the form of a `pubspec.yaml`: `<version>+<build>`, or
+  /// `<version>` when the app has no build.
+  String get label => build == null ? version : '$version+$build';
+
+  /// The app as JSON.
+  Map<String, Object?> toJson() {
+    return {_versionKey: version, _buildKey: ?build};
+  }
+}
+
+/// {@category Utils}
+///
 /// Thrown when a catalogue file has a version this build does not read.
 final class AutomationCatalogueVersionException implements Exception {
   /// The `version` the file holds, `null` when it holds none.
@@ -114,6 +163,7 @@ final class AutomationCatalogue {
   static const _flowsKey = 'flows';
   static const _dateFormatsKey = 'dateFormats';
   static const _dateValueKeysKey = 'dateValueKeys';
+  static const _appKey = 'app';
 
   /// Areas in display order.
   final List<AutomationCatalogueArea> areas;
@@ -132,12 +182,16 @@ final class AutomationCatalogue {
   /// finder, such as `day.tile.{yyyyMMdd}`.
   final Map<String, String> dateValueKeys;
 
+  /// The app that the file comes from, missing when the file names none.
+  final AutomationCatalogueApp? app;
+
   const AutomationCatalogue({
     this.areas = const [],
     this.groups = const [],
     this.flows = const [],
     this.dateFormats = const {},
     this.dateValueKeys = const {},
+    this.app,
   });
 
   /// Reads the catalogue out of [json].
@@ -152,6 +206,7 @@ final class AutomationCatalogue {
     }
 
     final unpacked = AutomationCatalogueTables.unpack(json);
+    final app = CatalogueJson.tryObject(unpacked, _appKey);
 
     return AutomationCatalogue(
       areas: CatalogueJson.objects(
@@ -169,6 +224,7 @@ final class AutomationCatalogue {
       dateFormats: CatalogueJson.tryText(unpacked, _dateFormatsKey) ?? const {},
       dateValueKeys:
           CatalogueJson.tryText(unpacked, _dateValueKeysKey) ?? const {},
+      app: app == null ? null : AutomationCatalogueApp.fromJson(app),
     );
   }
 
@@ -182,6 +238,7 @@ final class AutomationCatalogue {
       _flowsKey: flows.map((flow) => flow.toJson()).toList(),
       if (dateFormats.isNotEmpty) _dateFormatsKey: dateFormats,
       if (dateValueKeys.isNotEmpty) _dateValueKeysKey: dateValueKeys,
+      if (app case final app?) _appKey: app.toJson(),
     });
   }
 }

@@ -280,6 +280,8 @@ final class SamplePanel {
     Future<String?> Function(BuildContext context)? onPickFile,
     AutomationPanelStrings strings = sampleStrings,
     bool hasStateStore = true,
+    String? appVersion,
+    Set<String>? targetIds,
   }) async {
     final directory =
         restartOf?.directory ?? Directory.systemTemp.createTempSync('sample');
@@ -310,6 +312,8 @@ final class SamplePanel {
       isRestartRequired: isRestartRequired,
       onShare: onShare,
       onPickFile: onPickFile,
+      appVersion: appVersion,
+      targetIds: targetIds,
       pages: [
         AutomationPanelPage(
           label: 'Flows',
@@ -404,6 +408,8 @@ Future<SamplePanel> createSamplePanel(
   AutomationPanelStrings strings = sampleStrings,
   MockScenario scenario = const MockScenario([]),
   bool hasStateStore = true,
+  String? appVersion,
+  Set<String>? targetIds,
 }) async {
   final sample = await tester.runAsync(
     () => SamplePanel.create(
@@ -414,6 +420,8 @@ Future<SamplePanel> createSamplePanel(
       strings: strings,
       scenario: scenario,
       hasStateStore: hasStateStore,
+      appVersion: appVersion,
+      targetIds: targetIds,
     ),
   );
 

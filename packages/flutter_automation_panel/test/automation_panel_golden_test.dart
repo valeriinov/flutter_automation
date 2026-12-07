@@ -399,6 +399,7 @@ void _importedFlows_should_matchTheGolden() {
         }
       },
     );
+
     for (
       int round = 0;
       round < 500 && !tester.any(find.text('itemCreate'));
@@ -409,6 +410,7 @@ void _importedFlows_should_matchTheGolden() {
       );
       await tester.pump();
     }
+
     await tester.pumpAndSettle();
     await _expectGolden('imported_flows');
   });

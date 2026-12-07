@@ -29,6 +29,8 @@ void main() {
     _mockSection_should_ignoreAChangeOfAKeyThatNeedsNoRestart();
     _mockSection_should_treatAnAbsentKeyAndItsDefaultAsEqual();
     _mockSection_should_listAKeyThatOnlyAProfileWrites();
+    _droppedKeys_should_keepANullableSettingOfANullDefault();
+    _droppedKeys_should_dropAnUnknownKey();
   });
 }
 
@@ -164,6 +166,36 @@ void _mockSection_should_treatAnAbsentKeyAndItsDefaultAsEqual() {
 
     expect(changed, isFalse);
   });
+}
+
+final _noteSection = MockSection<_NoteSettings>(
+  name: 'notes',
+  title: AutomationLocalizedText({'en': 'Notes'}),
+  fromJson: (json) => _NoteSettings(json['note'] as String?),
+);
+
+void _droppedKeys_should_keepANullableSettingOfANullDefault() {
+  test('droppedKeys should keep a nullable setting of a null default', () {
+    expect(_noteSection.settingsKeys, isEmpty);
+    expect(_noteSection.droppedKeys({'note': 'hello'}), isEmpty);
+  });
+}
+
+void _droppedKeys_should_dropAnUnknownKey() {
+  test('droppedKeys should drop an unknown key', () {
+    expect(
+      _noteSection.droppedKeys({'note': 'hello', 'gone': 1, 'empty': null}),
+      {'gone'},
+    );
+  });
+}
+
+final class _NoteSettings {
+  final String? note;
+
+  const _NoteSettings(this.note);
+
+  Map<String, Object?> toJson() => {if (note != null) 'note': note};
 }
 
 final _restartSection = MockSection<_CatalogSettings>(

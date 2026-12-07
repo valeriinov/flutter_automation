@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.18.0
+
+- Breaking: `AutomationFlowImport.importText` requires `targetIds`. `merge`
+  requires `sections` and `targetIds`. `listSkipped` gives way to
+  `AutomationFlowImport.listStored`.
+- An import rejects a flow that needs a target or a mock key that the build
+  lacks: `AutomationFlowImportFailure.missingInBuild`, with the text "This build
+  lacks: targets ...; mock keys ...". It lists the missing target ids and the
+  missing mock keys together.
+- A mock key inside a section counts as missing when the section drops it on
+  read (`MockSection.droppedKeys`). A top-level key that is neither a section
+  nor a transport key counts as missing.
+- `AutomationFlowImport.listStored(catalogue, {required store, required
+  sections, required Set<String>? targetIds})` gives a
+  `List<AutomationStoredFlow>` with `name`, `isSkipped`, `app` and
+  `isReadable`.
+- `AutomationPanelDefinition` and `.standard` take `targetIds` and
+  `appVersion`.
+- `AutomationImportedFlowsSheet` shows `Recorded on <version> (<build>)`,
+  `Recorded on <version>` when the file has no build, or `Recorded on an
+  unknown build` under each flow. It warns when the version differs from
+  `appVersion`, or when the build differs and both sides have one. The warning
+  shows the app version as `<version> (<build>)`.
+
 ## 0.17.0
 
 - The QA panel imports a flow from the clipboard or from a file: the button

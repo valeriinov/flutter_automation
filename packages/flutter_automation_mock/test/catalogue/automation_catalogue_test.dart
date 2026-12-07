@@ -57,6 +57,9 @@ void main() {
   group('AutomationCatalogue Tests', () {
     _automationCatalogue_should_roundTripThroughJson();
     _automationCatalogue_should_throwForAMissingOrUnknownVersion();
+    _automationCatalogue_should_readAndWriteTheApp();
+    _automationCatalogue_should_readAFileWithoutTheApp();
+    _automationCatalogueApp_should_parseAPubspecVersion();
     _automationCatalogue_should_storeEachResponseAndLongStringOnce();
     _automationCatalogue_should_readTheTablesBack();
     _automationCatalogueTables_should_keyResponsesByFixedWidthHex();
@@ -97,6 +100,43 @@ void _automationCatalogue_should_throwForAMissingOrUnknownVersion() {
         ),
       ),
     );
+  });
+}
+
+void _automationCatalogue_should_readAndWriteTheApp() {
+  test('AutomationCatalogue should read and write the app', () {
+    final json = {
+      ..._json,
+      'app': {'version': '0.5.49', 'build': '254'},
+    };
+    final catalogue = AutomationCatalogue.fromJson(json);
+
+    expect(catalogue.app?.version, '0.5.49');
+    expect(catalogue.app?.build, '254');
+    expect(jsonEncode(catalogue.toJson()), jsonEncode(json));
+  });
+}
+
+void _automationCatalogue_should_readAFileWithoutTheApp() {
+  test('AutomationCatalogue should read a file without the app', () {
+    final catalogue = AutomationCatalogue.fromJson(_json);
+
+    expect(catalogue.app, isNull);
+    expect(catalogue.toJson().containsKey('app'), isFalse);
+  });
+}
+
+void _automationCatalogueApp_should_parseAPubspecVersion() {
+  test('AutomationCatalogueApp should read a pubspec version', () {
+    final withBuild = AutomationCatalogueApp.fromPubspecVersion('0.5.49+254');
+    final withoutBuild = AutomationCatalogueApp.fromPubspecVersion('1.2.0');
+
+    expect(withBuild.version, '0.5.49');
+    expect(withBuild.build, '254');
+    expect(withBuild.label, '0.5.49+254');
+    expect(withoutBuild.build, isNull);
+    expect(withoutBuild.label, '1.2.0');
+    expect(withoutBuild.toJson(), {'version': '1.2.0'});
   });
 }
 
