@@ -63,6 +63,12 @@ final class AutomationPanelDefinition {
   /// missing.
   final FutureOr<void> Function(BuildContext context, File report)? onShare;
 
+  /// Called when the tester taps Choose file in the imported flows sheet. It
+  /// gets the context of the sheet and returns the text of the chosen file,
+  /// or `null` when the tester chooses none. The sheet hides the button when
+  /// it is missing.
+  final Future<String?> Function(BuildContext context)? onPickFile;
+
   /// What the player reads a step with, and how fast it moves.
   final AutomationPlayerSettings playerSettings;
 
@@ -87,6 +93,7 @@ final class AutomationPanelDefinition {
     this.theme = const AutomationPanelTheme.light(),
     this.strings = const AutomationPanelStrings(),
     this.onShare,
+    this.onPickFile,
     this.playerSettings = const AutomationPlayerSettings(),
     this.readEndpointResolver,
     this.sections = const [],
@@ -109,6 +116,7 @@ final class AutomationPanelDefinition {
     required ValueNotifier<bool> isRestartRequired,
     List<AutomationSectionPanel> sections = const [],
     FutureOr<void> Function(BuildContext context, File report)? onShare,
+    Future<String?> Function(BuildContext context)? onPickFile,
     List<String> backendErrorCodes = const [],
     Map<String, Set<int>> backendErrorStatusCodes = const {},
     AutomationPlayerSettings playerSettings = const AutomationPlayerSettings(),
@@ -128,6 +136,7 @@ final class AutomationPanelDefinition {
       theme: theme,
       strings: strings,
       onShare: onShare,
+      onPickFile: onPickFile,
       playerSettings: playerSettings,
       readEndpointResolver: readEndpointResolver,
       sections: sections,

@@ -19,10 +19,13 @@ void main() {
     _automationStateStore_should_deleteTheStateOnReset();
     _automationStateStore_should_saveListAndDeletePresets();
     _automationStateStore_should_rejectAPresetNameWithASeparator();
+    _automationStateStore_should_saveReplaceListAndDeleteImportedFlows();
+    _automationStateStore_should_rejectAnImportedFlowNameWithASeparator();
     _automationStateStore_should_keepTheNewestRuns();
     _automationStateStore_should_keepTheRunItJustSaved();
     _automationStateStore_should_writeAReportAsIndentedJson();
     _automationStateStore_should_rejectDotNames();
+    _isPlainFileName_should_acceptOnlyPlainNames();
     _automationStateStore_should_writeInParallelWithoutLoss();
   });
 }
@@ -166,6 +169,34 @@ void _automationStateStore_should_rejectAPresetNameWithASeparator() {
   });
 }
 
+void _automationStateStore_should_saveReplaceListAndDeleteImportedFlows() {
+  test(
+    'AutomationStateStore should save replace list and delete imported flows',
+    () async {
+      await _sut.saveImportedFlow('b', {'version': 2});
+      await _sut.saveImportedFlow('a', {'version': 2});
+      await _sut.saveImportedFlow('a', {'version': 3});
+
+      expect(await _sut.listImportedFlows(), ['a', 'b']);
+      expect(await _sut.readImportedFlow('a'), {'version': 3});
+      expect(await _sut.listPresets(), isEmpty);
+
+      await _sut.deleteImportedFlow('a');
+
+      expect(await _sut.listImportedFlows(), ['b']);
+      expect(await _sut.readImportedFlow('a'), isEmpty);
+    },
+  );
+}
+
+void _automationStateStore_should_rejectAnImportedFlowNameWithASeparator() {
+  test('AutomationStateStore should reject an imported flow name with a '
+      'separator', () {
+    expect(() => _sut.saveImportedFlow('../x', const {}), throwsArgumentError);
+    expect(() => _sut.deleteImportedFlow('a/b'), throwsArgumentError);
+  });
+}
+
 void _automationStateStore_should_keepTheNewestRuns() {
   test('AutomationStateStore should keep the newest runs', () async {
     for (int index = 0; index < AutomationStateStore.maxRuns + 3; index += 1) {
@@ -242,5 +273,16 @@ void _automationStateStore_should_writeInParallelWithoutLoss() {
     expect(_directory.listSync().map((e) => e.uri.pathSegments.last), [
       'state.json',
     ]);
+  });
+}
+
+void _isPlainFileName_should_acceptOnlyPlainNames() {
+  test('AutomationStateStore.isPlainFileName should accept plain names', () {
+    expect(AutomationStateStore.isPlainFileName('login'), isTrue);
+    expect(AutomationStateStore.isPlainFileName(''), isFalse);
+    expect(AutomationStateStore.isPlainFileName(' '), isFalse);
+    expect(AutomationStateStore.isPlainFileName('..'), isFalse);
+    expect(AutomationStateStore.isPlainFileName('a/b'), isFalse);
+    expect(AutomationStateStore.isPlainFileName(r'a\b'), isFalse);
   });
 }

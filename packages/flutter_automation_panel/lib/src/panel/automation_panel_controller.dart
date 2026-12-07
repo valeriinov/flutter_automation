@@ -134,9 +134,11 @@ class AutomationPanelController extends ChangeNotifier
   /// Whether a walk is in progress and its variant is in the catalogue.
   bool get isWalkActive => walk != null && walkVariant != null;
 
-  /// Whether the walk blocks the finger and the system back button: a walk is
-  /// in progress and the launcher shows its controls.
-  bool get isInputBlocked => isLauncherVisible && isWalkActive;
+  /// Whether the walk blocks the finger and the system back button: a walk
+  /// with steps is in progress and the launcher shows its controls.
+  bool get isInputBlocked {
+    return isLauncherVisible && isWalkActive && walkSteps.isNotEmpty;
+  }
 
   /// Whether an autorun plays its steps now. The launcher hides the plaque
   /// and the QA button then.

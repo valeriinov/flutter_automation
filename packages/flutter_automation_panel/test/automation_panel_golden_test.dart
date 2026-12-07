@@ -22,6 +22,7 @@ void main() {
     _walkOpen_should_matchTheGolden();
     _runDone_should_matchTheGolden();
     _restartOverlay_should_matchTheGolden();
+    _importedFlows_should_matchTheGolden();
   });
 }
 
@@ -360,5 +361,55 @@ void _restartOverlay_should_matchTheGolden() {
       'restart_overlay',
       finder: find.byType(AutomationRestartOverlay),
     );
+  });
+}
+
+void _importedFlows_should_matchTheGolden() {
+  testWidgets('ImportedFlows should match the golden', tags: _goldenTag, (
+    tester,
+  ) async {
+    await _pumpScreen(
+      tester,
+      (sample) => Stack(
+        children: [
+          const ColoredBox(color: Color(0xFFFFFFFF), child: SizedBox.expand()),
+          ColoredBox(color: sampleTheme.scrim, child: const SizedBox.expand()),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: AutomationImportedFlowsSheet(
+              controller: sample.controller,
+              onClose: () {},
+            ),
+          ),
+        ],
+      ),
+      arrange: (sample) async {
+        for (final name in ['exportedLogin', 'itemCreate']) {
+          await sample.mock.stateStore?.saveImportedFlow(
+            name,
+            AutomationCatalogue(
+              flows: [
+                AutomationCatalogueFlow(
+                  name: name,
+                  variants: [AutomationCatalogueVariant(name: 'main')],
+                ),
+              ],
+            ).toJson(),
+          );
+        }
+      },
+    );
+    for (
+      int round = 0;
+      round < 500 && !tester.any(find.text('itemCreate'));
+      round += 1
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await _expectGolden('imported_flows');
   });
 }

@@ -419,6 +419,7 @@ paragraph and the bold labels. Leave a field alone when it already holds a value
   when the project has no other), the flavor if any and
   `--dart-define=ENABLE_AUTOMATION=true`, plus the mock define when step 7 ran
 - **Flows folder**: `tool/flows`
+- **Task flows**: `none`
 - **Targets folder**: `lib/automation/targets`
 - **Mock configuration file**: the file of step 7 that declares the `MockSection`
   (`lib/automation/mock/catalog_mock_section.dart`), or `none`

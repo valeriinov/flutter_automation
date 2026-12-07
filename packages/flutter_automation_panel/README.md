@@ -236,6 +236,53 @@ mock, and `createModeController()` returns `null` there. The project calls it
 only when the mock is on, and shows the tile only when the controller is not
 `null`.
 
+## Imported flows
+
+A tester imports a flow file in the panel. The Flows tab holds the button
+`Import` above the search field. It opens `AutomationImportedFlowsSheet` with
+the title `Imported flows`. The button shows only when the mock has a state
+store.
+
+- `Paste` reads the clipboard and imports its text.
+- `Choose file` imports the text that `onPickFile` returns. The button shows
+  only when the definition has `onPickFile`. The callback gets the context of
+  the sheet and returns the text of the chosen file, or `null` when the tester
+  chooses none. `AutomationPanelDefinition.standard` takes it as a parameter.
+- The sheet lists the imported flows. It marks a stored file that does not
+  read. A bin icon deletes a flow after the tester confirms. A delete of the
+  flow of the running walk ends the walk.
+- An import or a delete sets `isRestartRequired`. The flow appears in or leaves
+  the panel when the app starts again.
+
+`AutomationFlowImport` does the work:
+
+- `importText(text, store:, catalogue:, sections:)` checks the text and saves
+  the file in the state store, in `imported/`. A file holds exactly one flow.
+  A flow of the same name replaces the old one. It returns an `AutomationFlowImportResult`. A rejected
+  text saves no file and names an `AutomationFlowImportFailure`: `notJson`,
+  `otherVersion`, `flowCount` (no flow or more than one), `invalidName`,
+  `nameTaken` or `brokenScenario`.
+- `merge(catalogue, {required AutomationStateStore? store})` adds the imported
+  flows to the catalogue in the group `Imported`. It also adds the
+  `dateFormats` and the `dateValueKeys` of the imported files. The build wins
+  over an imported flow of the same name and over an imported date format of
+  the same key. A `null` store returns the catalogue. Call it after
+  `AutomationCatalogueAsset.load`:
+  `AutomationFlowImport.merge(catalogue ?? const AutomationCatalogue(),
+  store: mock.stateStore)`.
+- `listSkipped(merged, {required AutomationStateStore? store})` names the
+  imported flows that the merge left out. A `null` store returns an empty
+  list. The sheet marks them.
+
+The title of the group `Imported` and the title of the sheet come from
+`AutomationPanelStrings`. The
+package ships English only.
+
+A flow without steps applies its mock scenario and leaves the screen free. The
+tester presses Finish to write the report.
+
+The runner writes the file with `--qa-export`. See `flutter_automation_runner`.
+
 ## Catalogue
 
 `fvm dart run tool/run_flows.dart --qa-catalogue assets/qa_catalogue.json

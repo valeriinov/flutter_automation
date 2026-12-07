@@ -26,6 +26,8 @@ void main() {
     _automationRestartOverlay_should_showTheTextsOfItsStrings();
     _automationMockModeTile_should_showTheTextsOfItsStrings();
     _automationConfirmSheet_should_takeTheStringsOfThePanel();
+    _automationImportedFlowsSheet_should_takeTheStringsOfThePanel();
+    _automationFlowsPage_should_titleTheImportedGroupWithTheStrings();
     _showAutomationRestartSheet_should_takeTheStringsOfThePanel();
     _automationFlowPlayer_should_wordTheFailureWithTheStrings();
   });
@@ -191,6 +193,53 @@ void _automationMockModeTile_should_showTheTextsOfItsStrings() {
   });
 }
 
+void _automationImportedFlowsSheet_should_takeTheStringsOfThePanel() {
+  testWidgets(
+    'AutomationImportedFlowsSheet should take the strings of the panel',
+    (tester) async {
+      await _pumpPage(tester, const AutomationPanel());
+      await tester.tap(find.text(_strings.importFlows));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_strings.pasteFlow), findsOneWidget);
+      expect(find.text(sampleStrings.pasteFlow), findsNothing);
+    },
+  );
+}
+
+void _automationFlowsPage_should_titleTheImportedGroupWithTheStrings() {
+  testWidgets(
+    'AutomationFlowsPage should title the imported group with the strings',
+    (tester) async {
+      await _pumpPage(
+        tester,
+        const AutomationPanel(),
+        catalogue: AutomationCatalogue(
+          groups: const [
+            AutomationCatalogueGroup(
+              name: AutomationFlowImport.groupName,
+              title: {'en': 'Imported'},
+            ),
+          ],
+          flows: [
+            AutomationCatalogueFlow(
+              name: 'exportedLogin',
+              group: AutomationFlowImport.groupName,
+              variants: [AutomationCatalogueVariant(name: 'main')],
+            ),
+          ],
+        ),
+      );
+
+      expect(
+        find.text(_strings.importedFlowsGroup.toUpperCase()),
+        findsOneWidget,
+      );
+      expect(find.text('IMPORTED'), findsNothing);
+    },
+  );
+}
+
 void _automationConfirmSheet_should_takeTheStringsOfThePanel() {
   testWidgets('AutomationConfirmSheet should take the strings of the panel', (
     tester,
@@ -274,6 +323,7 @@ Future<SamplePanel> _pumpPage(
   WidgetTester tester,
   Widget page, {
   MockScenario scenario = const MockScenario([]),
+  AutomationCatalogue? catalogue,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);
@@ -284,6 +334,7 @@ Future<SamplePanel> _pumpPage(
     tester,
     scenario: scenario,
     strings: _strings,
+    catalogue: catalogue,
   );
 
   await tester.pumpWidget(
@@ -334,6 +385,58 @@ class _UkrainianStrings extends AutomationPanelStrings {
 
   @override
   String changeCount(int count) => '$count зміни';
+
+  @override
+  String get importFlows => 'Імпорт';
+
+  @override
+  String get importedFlows => 'Імпортовані флоу';
+
+  @override
+  String get importedFlowsGroup => 'Імпортовані';
+
+  @override
+  String get pasteFlow => 'Вставити';
+
+  @override
+  String get chooseFile => 'Обрати файл';
+
+  @override
+  String get noImportedFlows => 'Імпортованих потоків ще немає';
+
+  @override
+  String get deleteImportedFlow => 'Видалити імпортований потік';
+
+  @override
+  String get deleteImportedFlowMessage =>
+      'Потік зникне з панелі після перезапуску. Повернути його не можна.';
+
+  @override
+  String get importedFlowSkipped =>
+      'Сховано: збірка має потік із цим іменем, або файл не читається';
+
+  @override
+  String get importNotJson => 'Текст не є об’єктом JSON.';
+
+  @override
+  String get importOtherVersion => 'Версію файлу ця збірка не читає.';
+
+  @override
+  String get importFlowCount => 'У файлі має бути рівно один потік.';
+
+  @override
+  String deleteImportedFlowQuestion(String name) => 'Видалити "$name"?';
+
+  @override
+  String importInvalidName(String name) => 'Ім’я "$name" не підходить файлу.';
+
+  @override
+  String importNameTaken(String name) => 'Збірка має потік "$name".';
+
+  @override
+  String importBrokenScenario(String variant) {
+    return 'Сценарій "$variant" не підходить моку цієї збірки.';
+  }
 }
 
 class _TitledApi implements MockApi {

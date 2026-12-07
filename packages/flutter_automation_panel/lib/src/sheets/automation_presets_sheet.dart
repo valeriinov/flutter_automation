@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_button.dart';
+import 'package:flutter_automation_panel/src/blocks/automation_panel_name_row.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_sheet.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_controller.dart';
 import 'package:flutter_automation_panel/src/sheets/automation_confirm_sheet.dart';
@@ -74,9 +75,10 @@ class _AutomationPresetsSheetState extends State<AutomationPresetsSheet> {
             onPressed: _save,
           ),
           for (final name in _names)
-            _PresetRow(
+            AutomationPanelNameRow(
               name: name,
-              onApply: () => _confirmApply(name),
+              deleteTooltip: strings.deletePreset,
+              onPressed: () => _confirmApply(name),
               onDelete: () => _confirmDelete(name),
             ),
         ],
@@ -165,51 +167,5 @@ class _AutomationPresetsSheetState extends State<AutomationPresetsSheet> {
   Future<void> _delete(String name) async {
     await _store?.deletePreset(name);
     await _reload();
-  }
-}
-
-class _PresetRow extends StatelessWidget {
-  final String name;
-  final VoidCallback onApply;
-  final VoidCallback onDelete;
-
-  const _PresetRow({
-    required this.name,
-    required this.onApply,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = AutomationPanelStrings.of(context);
-    final theme = AutomationPanelTheme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.only(left: 12),
-      decoration: BoxDecoration(
-        color: theme.surface,
-        borderRadius: BorderRadius.circular(AutomationPanelTheme.buttonRadius),
-        border: Border.all(color: theme.line),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              onTap: onApply,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
-                alignment: Alignment.centerLeft,
-                child: Text(name, style: theme.textStyle(size: 15)),
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: onDelete,
-            tooltip: strings.deletePreset,
-            icon: Icon(Icons.delete_outline, color: theme.danger),
-          ),
-        ],
-      ),
-    );
   }
 }

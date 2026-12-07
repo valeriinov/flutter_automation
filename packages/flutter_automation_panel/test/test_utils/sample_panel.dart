@@ -277,7 +277,9 @@ final class SamplePanel {
     AutomationFlowPlayer? player,
     AutomationCatalogue? catalogue,
     FutureOr<void> Function(BuildContext context, File report)? onShare,
+    Future<String?> Function(BuildContext context)? onPickFile,
     AutomationPanelStrings strings = sampleStrings,
+    bool hasStateStore = true,
   }) async {
     final directory =
         restartOf?.directory ?? Directory.systemTemp.createTempSync('sample');
@@ -286,7 +288,7 @@ final class SamplePanel {
     final mock = await AutomationMock.init(
       isEnabled: true,
       scenarioDirectory: directory.path,
-      stateStore: AutomationStateStore(directory.path),
+      stateStore: hasStateStore ? AutomationStateStore(directory.path) : null,
       sections: [authSection, itemsSection],
     );
 
@@ -307,6 +309,7 @@ final class SamplePanel {
       sections: _sampleSections,
       isRestartRequired: isRestartRequired,
       onShare: onShare,
+      onPickFile: onPickFile,
       pages: [
         AutomationPanelPage(
           label: 'Flows',
@@ -397,16 +400,20 @@ Future<SamplePanel> createSamplePanel(
   AutomationFlowPlayer? player,
   AutomationCatalogue? catalogue,
   FutureOr<void> Function(BuildContext context, File report)? onShare,
+  Future<String?> Function(BuildContext context)? onPickFile,
   AutomationPanelStrings strings = sampleStrings,
   MockScenario scenario = const MockScenario([]),
+  bool hasStateStore = true,
 }) async {
   final sample = await tester.runAsync(
     () => SamplePanel.create(
       player: player,
       catalogue: catalogue,
       onShare: onShare,
+      onPickFile: onPickFile,
       strings: strings,
       scenario: scenario,
+      hasStateStore: hasStateStore,
     ),
   );
 

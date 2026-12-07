@@ -96,8 +96,9 @@ fvm dart run tool/run_flows.dart <flow> [variant] [options]
 | `--locale <code>` | Language of the run, sent with `locale.apply` to the `localeApplier` of the driver. The app restarts in it. Works on an app without a mock. Default is `defaultLocale`. |
 | `--record <dir>` | Writes `<dir>/<flow>/<variant>.json` with the steps, timings and requests of the run. Needs a full run. |
 | `--qa-catalogue <file>` | Writes the QA catalogue of the flows. Needs no device. |
-| `--recordings <dir>` | With `--qa-catalogue`: adds the recorded answers of the runs that passed. |
+| `--recordings <dir>` | With `--qa-catalogue`: adds the recorded answers of the runs that passed. With `--qa-export`: names the folder of the recordings. |
 | `--check` | With `--qa-catalogue`: writes nothing and tests that the file is the catalogue the flows and recordings give. |
+| `--qa-export <file>` | Writes the catalogue of one flow, the first argument, as a file for the import in the QA panel. Needs `--recordings <dir>` and no device. |
 | `--shoot <i,j>` | With `--capture`: names the stages that get a screenshot, a target rect and their journal. |
 | `--until <k>` | With `--capture`: ends the walk before the action of stage `k + 1`. |
 | `--timeline-out <path>` | Writes the raw timeline of a traced window. |
@@ -156,6 +157,14 @@ variant becomes the entry of its catalogue variant. A recorded step keeps its
 `step` JSON: the action, the finder with each block parameter substituted, the
 text, the title, the timeout and the distance of a scroll. The catalogue step
 carries them, so the player of `flutter_automation_panel` can do it.
+
+`--qa-export <file>` writes the catalogue of one flow, the first argument, out
+of the recordings in the `--recordings <dir>` folder. The flow needs no
+`isInQaCatalogue`. The steps carry no requests. A variant without a recording of
+a passed run ends the command with an error. A variant with no steps is a
+state-only variant: the panel applies its scenario and leaves the screen free.
+The command prints `{"qaExport": <file>, "flow": <name>}`. A tester imports the
+file in the QA panel (`flutter_automation_panel`).
 
 `--check` after `--qa-catalogue <file>` writes nothing. It tests that the file
 is the catalogue the flows and the recordings give, and that each variant of a

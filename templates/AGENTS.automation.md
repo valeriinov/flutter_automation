@@ -17,6 +17,11 @@ repository root.
   Add the define that turns the mock on when the project has one.
 - **Flows folder**: the folder of the flow and block Dart files. Example:
   `tool/flows`.
+- **Task flows**: the folder of the flows that the project writes for one task,
+  outside the **Flows folder**, and the command that runs them. The command runs
+  the flows of the project and the flows of that folder. Write `none` when the
+  project has no task flows. Example: `plan/<task>`, run by
+  `fvm dart run plan/<task>/run_flows.dart`.
 - **Targets folder**: the folder of the target enums. Example:
   `lib/automation/targets`.
 - **Mock configuration file**: the file that declares the `MockSection` values, or

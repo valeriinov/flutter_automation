@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_flow_tile.dart';
+import 'package:flutter_automation_panel/src/blocks/automation_panel_button.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_label.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_search_field.dart';
+import 'package:flutter_automation_panel/src/blocks/automation_panel_sheet.dart';
 import 'package:flutter_automation_panel/src/pages/automation_catalogue_text.dart';
 import 'package:flutter_automation_panel/src/pages/automation_flow_map_page.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_import.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_controller.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_scope.dart';
+import 'package:flutter_automation_panel/src/sheets/automation_imported_flows_sheet.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_theme.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart';
 
@@ -36,6 +40,14 @@ class _AutomationFlowsPageState extends State<AutomationFlowsPage> {
     return ListView(
       padding: const EdgeInsets.all(AutomationPanelTheme.gapLarge),
       children: [
+        if (controller.mock.stateStore != null) ...[
+          AutomationPanelButton(
+            label: strings.importFlows,
+            leadingIcon: Icons.file_download_outlined,
+            onPressed: () => _openImportedFlows(context, controller),
+          ),
+          const SizedBox(height: AutomationPanelTheme.gapMedium),
+        ],
         AutomationPanelSearchField(
           hint: strings.flowSearchHint,
           onChanged: (value) => setState(() => _query = value),
@@ -140,11 +152,7 @@ class _AutomationFlowsPageState extends State<AutomationFlowsPage> {
         groups.add(
           _Group(
             group.name,
-            AutomationCatalogueText.read(
-              group.title,
-              group.name,
-              strings.languageCode,
-            ),
+            _resolveGroupTitle(strings, group),
             inGroup,
             area: group.area,
           ),
@@ -160,6 +168,21 @@ class _AutomationFlowsPageState extends State<AutomationFlowsPage> {
     }
 
     return groups;
+  }
+
+  String _resolveGroupTitle(
+    AutomationPanelStrings strings,
+    AutomationCatalogueGroup group,
+  ) {
+    if (group.name == AutomationFlowImport.groupName) {
+      return strings.importedFlowsGroup;
+    }
+
+    return AutomationCatalogueText.read(
+      group.title,
+      group.name,
+      strings.languageCode,
+    );
   }
 
   String _describe(AutomationCatalogueFlow flow) {
@@ -185,6 +208,21 @@ class _AutomationFlowsPageState extends State<AutomationFlowsPage> {
       MaterialPageRoute<void>(
         builder: (_) => AutomationFlowMapPage(flow: flow),
       ),
+    );
+  }
+
+  Future<void> _openImportedFlows(
+    BuildContext context,
+    AutomationPanelController controller,
+  ) {
+    return showAutomationPanelSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return AutomationImportedFlowsSheet(
+          controller: controller,
+          onClose: () => Navigator.of(sheetContext).pop(),
+        );
+      },
     );
   }
 }

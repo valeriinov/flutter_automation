@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0
+
+- Version bump with `flutter_automation_panel` 0.17.0.
+
 ## 0.16.8
 
 - Version bump with `flutter_automation_atlas` 0.16.8.

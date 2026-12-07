@@ -90,16 +90,22 @@ the ones of the variant.
 
 ### Keep the state of a tester
 
-`AutomationStateStore(directory)` writes `state.json` (mode, scenario,
-walk, outcome failures), `presets/<name>.json` and `runs/<id>/report.json` (the last
-20) atomically. Pass it to `AutomationMock.init` as `stateStore`. The mock then
-starts from the scenario in `state.json`. A scenario file that `scenario.apply`
-saved wins over it, also when the file holds an empty scenario. Then the mock
-also starts without the walk and without the outcome failures of `state.json`.
-`scenario.apply` ends the walk. The mock never writes `mode`. The walk holds
-the flow, the variant, the step index (in the steps of the variant, service
-steps included), its `AutomationWalkMode` (`manual` or `autorun`) and the two
-autorun options.
+`AutomationStateStore(directory)` writes `state.json` (mode, scenario, walk,
+outcome failures), `presets/<name>.json`, `imported/<flow>.json` and
+`runs/<id>/report.json` (the last 20) atomically. Pass it to
+`AutomationMock.init` as `stateStore`. The mock then starts from the scenario in
+`state.json`. A scenario file that `scenario.apply` saved wins over it, also
+when the file holds an empty scenario. Then the mock also starts without the
+walk and without the outcome failures of `state.json`. `scenario.apply` ends the
+walk. The mock never writes `mode`. The walk holds the flow, the variant, the
+step index (in the steps of the variant, service steps included), its
+`AutomationWalkMode` (`manual` or `autorun`) and the two autorun options.
+
+`imported/<flow>.json` holds the catalogue of one flow that a tester imported
+in the QA panel. `listImportedFlows`, `readImportedFlow`, `saveImportedFlow`
+and `deleteImportedFlow` work on these files. A save replaces the file of the
+same name. An empty name or a name with a path separator throws an
+`ArgumentError`.
 
 `mock.saveOutcomeFailures(failures)` keeps the `failures` JSON of the outcome a
 tester chose, and `mock.outcomeFailures` reads it back after a restart. The

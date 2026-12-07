@@ -62,6 +62,15 @@ class AutomationPanelStrings {
   /// Button that opens the presets.
   String get presets => 'Presets';
 
+  /// Button that opens the imported flows sheet.
+  String get importFlows => 'Import';
+
+  /// Title of the imported flows sheet.
+  String get importedFlows => 'Imported flows';
+
+  /// Title of the group of imported flows in the Flows list.
+  String get importedFlowsGroup => 'Imported';
+
   /// Button that clears every override.
   String get reset => 'Reset';
 
@@ -133,6 +142,38 @@ class AutomationPanelStrings {
 
   /// Tooltip of the button that deletes a preset.
   String get deletePreset => 'Delete preset';
+
+  /// Button that imports a flow from the clipboard.
+  String get pasteFlow => 'Paste';
+
+  /// Button that imports a flow from a file.
+  String get chooseFile => 'Choose file';
+
+  /// Text of the imported flows sheet when it lists no flow.
+  String get noImportedFlows => 'No imported flows yet';
+
+  /// Tooltip of the button that deletes an imported flow.
+  String get deleteImportedFlow => 'Delete imported flow';
+
+  /// What the delete of an imported flow means.
+  String get deleteImportedFlowMessage =>
+      'The flow leaves the panel when the app starts again. You cannot get it '
+      'back.';
+
+  /// Mark of an imported flow that the panel leaves out: the build has a flow
+  /// of its name, or the file does not read.
+  String get importedFlowSkipped =>
+      'Hidden: the build has a flow of this name, or the file does not read';
+
+  /// Why an import failed: the text is no JSON object.
+  String get importNotJson => 'The text is no JSON object.';
+
+  /// Why an import failed: the catalogue has another version.
+  String get importOtherVersion =>
+      'The file has a version this build does not read.';
+
+  /// Why an import failed: the catalogue holds no flow or more than one.
+  String get importFlowCount => 'The file must hold exactly one flow.';
 
   /// Title of the page that lists the changes of the mock.
   String get changes => 'Changes';
@@ -374,6 +415,25 @@ class AutomationPanelStrings {
 
   /// Title of the sheet that asks to delete the preset [name].
   String deletePresetQuestion(String name) => 'Delete "$name"?';
+
+  /// Title of the sheet that asks to delete the imported flow [name].
+  String deleteImportedFlowQuestion(String name) => 'Delete "$name"?';
+
+  /// Why an import failed: the flow [name] cannot name a file.
+  String importInvalidName(String name) {
+    return 'The flow name "$name" cannot name a file.';
+  }
+
+  /// Why an import failed: the build has a flow named [name].
+  String importNameTaken(String name) {
+    return 'This build has a flow named "$name".';
+  }
+
+  /// Why an import failed: a scenario of [variant], written as `flow/variant`,
+  /// does not fit the mock of this build.
+  String importBrokenScenario(String variant) {
+    return 'The scenario of "$variant" does not fit the mock of this build.';
+  }
 
   /// Title of the sheet that asks to reset the mock, with [changes] that
   /// counts its changes.

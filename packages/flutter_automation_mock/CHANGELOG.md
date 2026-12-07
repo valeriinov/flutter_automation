@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0
+
+- `AutomationStateStore` keeps the flows that a tester imported in
+  `imported/<flow>.json`: `listImportedFlows`, `readImportedFlow`,
+  `saveImportedFlow` and `deleteImportedFlow`.
+
 ## 0.16.8
 
 - Version bump with `flutter_automation_atlas` 0.16.8.
