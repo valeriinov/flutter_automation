@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- Version bump to match the panel 0.19.1.
+
 ## 0.19.0
 
 - `AutomationStateStore` keeps the presets that a tester imported in

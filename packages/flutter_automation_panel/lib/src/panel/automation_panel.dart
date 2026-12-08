@@ -269,6 +269,7 @@ class _AutomationPanelState extends State<AutomationPanel> {
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
+          persist: false,
           backgroundColor: isError ? theme.danger : theme.success,
           margin: const EdgeInsets.all(AutomationPanelTheme.gapLarge),
           shape: RoundedRectangleBorder(
