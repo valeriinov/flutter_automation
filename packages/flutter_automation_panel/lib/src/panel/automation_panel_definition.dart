@@ -63,24 +63,26 @@ final class AutomationPanelDefinition {
   /// missing.
   final FutureOr<void> Function(BuildContext context, File report)? onShare;
 
-  /// Called when the tester taps Choose file in the imported flows sheet. It
-  /// gets the context of the sheet and returns the text of the chosen file,
-  /// or `null` when the tester chooses none. The sheet hides the button when
-  /// it is missing.
+  /// Called when the tester picks Choose file in the import menu of the
+  /// header. It gets the context of the root page and returns the text of the
+  /// chosen file, or `null` when the tester chooses none. The menu hides the
+  /// item when it is missing.
   final Future<String?> Function(BuildContext context)? onPickFile;
 
   /// The ids of every automation target of the build.
   ///
   /// The import rejects a flow that names a target outside them.
-  /// The imported flows sheet marks such a stored flow.
+  /// The Flows tab shows such a stored flow as an unavailable card.
   /// `AutomationFlowImport.merge` drops it when it gets the same set.
   /// The import accepts a `valueKey` that continues an id after a dot.
   /// The import checks no target when this is missing.
   final Set<String>? targetIds;
 
   /// The version of the build, `<version>+<build>` as the `version:` of its
-  /// `pubspec.yaml` writes it. The imported flows sheet warns about a flow
-  /// recorded on another one. The sheet warns about none when it is missing.
+  /// `pubspec.yaml` writes it.
+  ///
+  /// The map of an imported flow shows a warning when the file names another
+  /// version, or another build when both sides have one.
   final String? appVersion;
 
   /// What the player reads a step with, and how fast it moves.

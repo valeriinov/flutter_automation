@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
+import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/flutter_automation_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,6 +34,7 @@ void main() {
     _startWalk_should_saveTheWalkAndAskForARestart();
     _startWalk_should_keepTheModeAcrossARestart();
     _resumeWalk_should_runAnAutorunFromTheFirstStep();
+    _resumeWalk_should_runAnImportedAutorunBeforeTheFirstReadEnds();
     _playNext_should_doOneActionAndStopAtTheFork();
     _playNext_should_takeTheSelectedBranchAtTheFork();
     _finishWalk_should_saveTheReportOfAManualWalk();
@@ -52,16 +54,26 @@ void main() {
     _isAutorunPlaying_should_holdOnlyWhileTheAutorunPlays();
     _automationPanelController_should_failOnARestartKeyNoSettingsJsonHolds();
     _automationPanelController_should_acceptARestartKeyOnlyAProfileWrites();
+    _loadImported_should_showAnImportWithoutANewController();
+    _startWalk_should_saveTheScenarioOfAFlowImportedAfterTheStart();
+    _startWalk_should_saveTheScenarioOfTheReimportedFlow();
+    _deleteImportedFlow_should_dropTheFlowAtOnce();
+    _deleteImportedFlow_should_keepTheWalkOfABuildFlowOfTheName();
+    _importedFlows_should_carryTheMissingIdsOfAnUnavailableFlow();
+    _flows_should_leaveOutTheImportedGroupOfTheCatalogue();
+    _deleteImportedPreset_should_dropAPresetOfEachFolder();
   });
 }
 
 Future<SamplePanel> _createSample({
   SamplePanel? restartOf,
   AutomationFlowPlayer? player,
+  bool isImportedLoaded = true,
 }) async {
   final sample = await SamplePanel.create(
     restartOf: restartOf,
     player: player,
+    isImportedLoaded: isImportedLoaded,
     catalogue: sampleCatalogueWithSession,
   );
 
@@ -402,6 +414,37 @@ void _resumeWalk_should_runAnAutorunFromTheFirstStep() {
     expect(player.played, hasLength(5));
     expect(second.controller.runSummary?.stepCount, 2);
     expect(second.mock.walk, isNull);
+  });
+}
+
+void _resumeWalk_should_runAnImportedAutorunBeforeTheFirstReadEnds() {
+  test('resumeWalk should run an imported autorun before the first read '
+      'ends', () async {
+    final first = await _createSample();
+
+    await _saveImportedFlow(first, 'imp');
+    await first.controller.loadImported();
+    await first.controller.startWalk(
+      'imp',
+      'main',
+      mode: AutomationWalkMode.autorun,
+      shouldSignalEnd: false,
+    );
+
+    final player = RecordingPlayer();
+
+    final second = await _createSample(
+      restartOf: first,
+      player: player,
+      isImportedLoaded: false,
+    );
+
+    second.controller.resumeWalk();
+
+    await _waitUntil(() => second.controller.runSummary != null);
+
+    expect(player.played, ['Open']);
+    expect(second.controller.runSummary?.stepCount, 1);
   });
 }
 
@@ -787,4 +830,229 @@ void _isInputBlocked_should_holdAfterTheLastStepOfAWalkWithSteps() {
       expect(second.controller.isInputBlocked, isTrue);
     },
   );
+}
+
+const _importedAuthScenario = {
+  'auth': {'codeDelay': 7},
+};
+
+Future<void> _saveImportedFlow(
+  SamplePanel sample,
+  String name, {
+  Map<String, Object?> scenario = const {},
+  List<AutomationCatalogueStep>? steps,
+  List<AutomationCatalogueVariant>? variants,
+}) {
+  return sample.store.saveImportedFlow(
+    name,
+    AutomationCatalogue(
+      flows: [
+        AutomationCatalogueFlow(
+          name: name,
+          variants:
+              variants ??
+              [
+                AutomationCatalogueVariant(
+                  name: 'main',
+                  scenario: scenario,
+                  steps:
+                      steps ??
+                      const [
+                        AutomationCatalogueStep(label: 'Open', action: 'tap'),
+                      ],
+                ),
+              ],
+        ),
+      ],
+    ).toJson(),
+  );
+}
+
+void _loadImported_should_showAnImportWithoutANewController() {
+  test('loadImported should show an import without a new controller', () async {
+    final sample = await _createSample();
+
+    final listener = <int>[];
+
+    sample.controller.addListener(() => listener.add(1));
+    expect(sample.controller.importedFlows, isEmpty);
+
+    await _saveImportedFlow(sample, 'imp');
+    await sample.controller.loadImported();
+
+    expect(sample.controller.importedFlows.map((flow) => flow.name), ['imp']);
+    expect(sample.controller.availableImportedFlows.map((f) => f.name), [
+      'imp',
+    ]);
+    expect(sample.controller.flows.map((flow) => flow.name), contains('imp'));
+    expect(sample.controller.flows.last.group, AutomationFlowImport.groupName);
+    expect(listener, isNotEmpty);
+    expect(sample.isRestartRequired.value, isFalse);
+  });
+}
+
+void _startWalk_should_saveTheScenarioOfAFlowImportedAfterTheStart() {
+  test('startWalk should save the scenario of a flow imported after the '
+      'start', () async {
+    final sample = await _createSample();
+
+    await _saveImportedFlow(sample, 'imp', scenario: _importedAuthScenario);
+    await sample.controller.loadImported();
+    await sample.controller.startWalk('imp', 'main');
+
+    expect(sample.mock.walk?.flow, 'imp');
+    expect(sample.mock.scenario.toJson()['auth'], {'codeDelay': 7});
+    expect(sample.isRestartRequired.value, isTrue);
+  });
+}
+
+void _startWalk_should_saveTheScenarioOfTheReimportedFlow() {
+  test('startWalk should save the scenario of the reimported flow', () async {
+    final sample = await _createSample();
+
+    await _saveImportedFlow(sample, 'imp', scenario: _importedAuthScenario);
+    await sample.controller.loadImported();
+    await _saveImportedFlow(
+      sample,
+      'imp',
+      scenario: const {
+        'auth': {'codeDelay': 9},
+      },
+    );
+    await sample.controller.loadImported();
+    await sample.controller.startWalk('imp', 'main');
+
+    expect(sample.mock.scenario.toJson()['auth'], {'codeDelay': 9});
+  });
+}
+
+void _deleteImportedFlow_should_dropTheFlowAtOnce() {
+  test('deleteImportedFlow should drop the flow at once', () async {
+    final sample = await _createSample();
+
+    await _saveImportedFlow(sample, 'imp');
+    await sample.controller.loadImported();
+    await sample.mock.saveWalk(
+      const AutomationWalkProgress(flow: 'imp', variant: 'main'),
+    );
+
+    expect(sample.mock.walk?.flow, 'imp');
+
+    await sample.controller.deleteImportedFlow('imp');
+
+    expect(sample.mock.walk, isNull);
+    expect(sample.controller.runSummary, isNull);
+    expect(sample.controller.importedFlows, isEmpty);
+    expect(
+      sample.controller.flows.map((flow) => flow.name),
+      isNot(contains('imp')),
+    );
+    expect(sample.controller.walk, isNull);
+    expect(await sample.store.listImportedFlows(), isEmpty);
+    expect(sample.isRestartRequired.value, isFalse);
+  });
+}
+
+void _deleteImportedFlow_should_keepTheWalkOfABuildFlowOfTheName() {
+  test('deleteImportedFlow should keep the walk of a build flow of the '
+      'name', () async {
+    final sample = await _createSample();
+
+    await _saveImportedFlow(sample, 'itemCreate');
+    await sample.controller.loadImported();
+    await sample.mock.saveWalk(
+      const AutomationWalkProgress(flow: 'itemCreate', variant: 'a'),
+    );
+    await sample.controller.deleteImportedFlow('itemCreate');
+
+    expect(sample.controller.walk?.flow, 'itemCreate');
+  });
+}
+
+void _importedFlows_should_carryTheMissingIdsOfAnUnavailableFlow() {
+  test('importedFlows should carry the missing ids of an unavailable '
+      'flow', () async {
+    final sample = await SamplePanel.create(
+      catalogue: sampleCatalogue,
+      targetIds: const {'login.phone'},
+    );
+
+    addTearDown(() => _disposeAfterWrites(sample));
+
+    await _saveImportedFlow(
+      sample,
+      'gone',
+      steps: [
+        AutomationCatalogueStep(
+          label: 'Tap',
+          action: 'tap',
+          finder: const {'by': 'valueKey', 'value': 'login.button.gone'},
+        ),
+      ],
+    );
+    await sample.controller.loadImported();
+
+    final stored = sample.controller.importedFlows.single;
+
+    expect(stored.isAvailable, isFalse);
+    expect(
+      stored.unavailableReason?.kind,
+      AutomationFlowUnavailableKind.missingInBuild,
+    );
+    expect(stored.unavailableReason?.targets, ['login.button.gone']);
+    expect(sample.controller.availableImportedFlows, isEmpty);
+  });
+}
+
+void _flows_should_leaveOutTheImportedGroupOfTheCatalogue() {
+  test('flows should leave out the imported group of the catalogue', () async {
+    final sample = await SamplePanel.create(
+      catalogue: AutomationCatalogue(
+        flows: [
+          AutomationCatalogueFlow(
+            name: 'merged',
+            group: AutomationFlowImport.groupName,
+            variants: [AutomationCatalogueVariant(name: 'main')],
+          ),
+          AutomationCatalogueFlow(
+            name: 'build',
+            variants: [AutomationCatalogueVariant(name: 'main')],
+          ),
+        ],
+      ),
+    );
+
+    addTearDown(() => _disposeAfterWrites(sample));
+    expect(sample.controller.buildFlows.map((flow) => flow.name), ['build']);
+    expect(sample.controller.flows.map((flow) => flow.name), ['build']);
+  });
+}
+
+void _deleteImportedPreset_should_dropAPresetOfEachFolder() {
+  test('deleteImportedPreset should drop a preset of each folder', () async {
+    final sample = await _createSample();
+
+    final store = sample.store;
+
+    await _saveImportedFlow(
+      sample,
+      'legacy',
+      variants: [AutomationCatalogueVariant(name: 'main')],
+    );
+    await store.saveImportedPreset('own', {'scenario': _importedAuthScenario});
+    await sample.controller.loadImported();
+
+    expect(sample.controller.importedPresets.map((p) => p.name), [
+      'legacy',
+      'own',
+    ]);
+    expect(sample.controller.importedFlows, isEmpty);
+
+    await sample.controller.deleteImportedPreset('legacy');
+    await sample.controller.deleteImportedPreset('own');
+
+    expect(sample.controller.importedPresets, isEmpty);
+    expect(await store.listImportedFlows(), isEmpty);
+    expect(await store.listImportedPresets(), isEmpty);
+  });
 }

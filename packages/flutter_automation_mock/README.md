@@ -94,8 +94,9 @@ the ones of the variant.
 ### Keep the state of a tester
 
 `AutomationStateStore(directory)` writes `state.json` (mode, scenario, walk,
-outcome failures), `presets/<name>.json`, `imported/<flow>.json` and
-`runs/<id>/report.json` (the last 20) atomically. Pass it to
+outcome failures), `presets/<name>.json`, `imported/<flow>.json`,
+`imported_presets/<name>.json` and `runs/<id>/report.json` (the last 20)
+atomically. Pass it to
 `AutomationMock.init` as `stateStore`. The mock then starts from the scenario in
 `state.json`. A scenario file that `scenario.apply` saved wins over it, also
 when the file holds an empty scenario. Then the mock also starts without the
@@ -109,6 +110,12 @@ in the QA panel. `listImportedFlows`, `readImportedFlow`, `saveImportedFlow`
 and `deleteImportedFlow` work on these files. A save replaces the file of the
 same name. An empty name or a name with a path separator throws an
 `ArgumentError`.
+
+`imported_presets/<name>.json` holds a preset that a tester imported in the QA
+panel: the `scenario` and the `app` the file was recorded on.
+`listImportedPresets`, `readImportedPreset`, `saveImportedPreset` and
+`deleteImportedPreset` work on these files, with the rules of the imported
+flows.
 
 The catalogue file of a flow carries the optional field `app`, the app that
 recorded it. `AutomationCatalogue.app` is an `AutomationCatalogueApp` with

@@ -25,11 +25,18 @@ class AutomationPanelFrame extends StatelessWidget {
   /// Line under the title of a nested page.
   final String? subtitle;
 
+  /// Orange line under the [subtitle] of a nested page.
+  final String? warning;
+
   /// Called when the tester taps the back button of a nested page.
   final VoidCallback? onBack;
 
   /// Called when the tester taps the cross.
   final VoidCallback onClose;
+
+  /// Widget of the header that stands left of the cross, such as an icon
+  /// button. A nested page shows none.
+  final Widget? action;
 
   /// The status row, missing when the page shows none.
   final AutomationPanelStatus? status;
@@ -54,7 +61,9 @@ class AutomationPanelFrame extends StatelessWidget {
     required this.onClose,
     required this.child,
     this.subtitle,
+    this.warning,
     this.onBack,
+    this.action,
     this.status,
     this.tabs = const [],
     this.selectedTab = 0,
@@ -80,8 +89,10 @@ class AutomationPanelFrame extends StatelessWidget {
             _Header(
               title: title,
               subtitle: subtitle,
+              warning: warning,
               onBack: onBack,
               onClose: onClose,
+              action: action,
               systemTop: systemPadding.top,
             ),
             if (status != null) _StatusRow(status: status),
@@ -116,15 +127,19 @@ class AutomationPanelFrame extends StatelessWidget {
 class _Header extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final String? warning;
   final VoidCallback? onBack;
   final VoidCallback onClose;
+  final Widget? action;
   final double systemTop;
 
   const _Header({
     required this.title,
     required this.subtitle,
+    required this.warning,
     required this.onBack,
     required this.onClose,
+    required this.action,
     required this.systemTop,
   });
 
@@ -133,6 +148,8 @@ class _Header extends StatelessWidget {
     final strings = AutomationPanelStrings.of(context);
     final theme = AutomationPanelTheme.of(context);
     final subtitle = this.subtitle;
+    final warning = this.warning;
+    final action = this.action;
     final isNested = onBack != null;
 
     return Container(
@@ -174,9 +191,15 @@ class _Header extends StatelessWidget {
                       color: theme.textSecondary,
                     ),
                   ),
+                if (warning != null)
+                  Text(
+                    warning,
+                    style: theme.textStyle(size: 12, color: theme.warningText),
+                  ),
               ],
             ),
           ),
+          if (action != null && !isNested) action,
           IconButton(
             onPressed: onClose,
             tooltip: strings.closePanel,

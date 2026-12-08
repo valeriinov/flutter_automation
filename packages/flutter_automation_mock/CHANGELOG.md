@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+- `AutomationStateStore` keeps the presets that a tester imported in
+  `imported_presets/<name>.json`, with the `scenario` and the `app`:
+  `listImportedPresets`, `readImportedPreset`, `saveImportedPreset` and
+  `deleteImportedPreset`.
+
 ## 0.18.0
 
 - `AutomationCatalogue` has the field `app`, an `AutomationCatalogueApp` with

@@ -161,13 +161,14 @@ carries them, so the player of `flutter_automation_panel` can do it.
 `--qa-export <file>` writes the catalogue of one flow, the first argument, out
 of the recordings in the `--recordings <dir>` folder. The flow needs no
 `isInQaCatalogue`. The steps carry no requests. A variant without a recording of
-a passed run ends the command with an error. A variant with no steps is a
-state-only variant: the panel applies its scenario and leaves the screen free.
+a passed run ends the command with an error. A flow with one variant and no
+steps is a state-only flow: the panel imports the file as a preset of that
+scenario.
 The file carries `app`, the `version:` of the project `pubspec.yaml`, as
 `{"version": ..., "build": ...}`. `AutomationCatalogueApp.fromPubspecVersion`
-reads it. The panel shows it and warns about another
-build. The command prints `{"qaExport": <file>, "flow": <name>}`. A tester imports the
-file in the QA panel (`flutter_automation_panel`).
+reads it. The panel shows it as `Recorded on ...`. The command prints
+`{"qaExport": <file>, "flow": <name>}`. A tester imports the file in the QA
+panel (`flutter_automation_panel`).
 
 `--check` after `--qa-catalogue <file>` writes nothing. It tests that the file
 is the catalogue the flows and the recordings give, and that each variant of a

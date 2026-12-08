@@ -1,6 +1,6 @@
 ---
 name: export-flow
-description: Turn a task described in words into a flow file that a tester imports into the QA panel. Write a flow variant, or a state-only flow with no steps, outside the flow list of the app. Walk it with --record, then write the file with --qa-export. Use for "make a flow file for the tester", "export the flow", "give the tester a flow for this task", "state-only flow", "сделай файл флоу для тестировщика", "выгрузи флоу", "флоу под задачу", "зроби файл флоу для тестувальника", "вивантаж флоу", "флоу під задачу", or any request to hand a flow to a tester as a file.
+description: Turn a task described in words into a flow file that a tester imports into the QA panel. Write a flow variant, or a state-only preset with no steps, outside the flow list of the app. Walk it with --record, then write the file with --qa-export. Use for "make a flow file for the tester", "export the flow", "give the tester a flow for this task", "state-only preset", "сделай файл флоу для тестировщика", "выгрузи флоу", "флоу под задачу", "зроби файл флоу для тестувальника", "вивантаж флоу", "флоу під задачу", or any request to hand a flow to a tester as a file.
 argument-hint: "<the task in words>"
 allowed-tools: Bash, Read, Write, Edit, Grep, Glob, mcp__dart__hot_restart, mcp__dart__get_runtime_errors
 ---
@@ -34,10 +34,10 @@ Five facts decide most sessions:
   rejects such a file.
 - **The file carries the version.** `--qa-export` writes the `version:` of the
   project `pubspec.yaml` as `app`, with the version and the build number. The
-  sheet of the tester shows it.
-- **A flow name replaces.** The panel replaces an imported flow of the same
-  name. The panel rejects a name that a flow of the build already has. Give the
-  flow a name that the build does not use.
+  panel of the tester shows it as `Recorded on <version> (<build>)`.
+- **A name replaces.** The panel replaces an imported flow or preset of the same
+  name. The panel rejects a name that a flow of the build, or a preset of the
+  tester, already has. Give the file a name that neither uses.
 
 `run-flow` owns the flow format, the dry run and the report. `mock-app` owns
 what a mock key means. `drive-device` owns the device and the launch. In Claude Code
@@ -50,12 +50,13 @@ does not restate them.
 | The task says | The flow is |
 | --- | --- |
 | a journey the tester must repeat or compare | a flow with steps (section 2) |
-| a state to reach, then act in freely | a state-only flow (section 3) |
+| a state to reach, then act in freely | a state-only preset (section 3) |
 
-A state-only flow is a variant with no steps. The panel applies the mock
-scenario of the variant. The panel then leaves the screen free to the tester.
-The tester presses Finish to write the report. Use it when the tester needs a
-state, not a walk.
+A file whose variants all have steps is a flow. A file with one variant and no
+steps is a preset. The panel keeps the preset in the Presets sheet. The tester
+applies it like a preset of his own. The panel leaves the screen free to the
+tester and starts no walk. Use it when the tester needs a state, not a walk. A
+file that mixes variants with steps and variants without steps is rejected.
 
 ## 2. Write the flow with steps
 
@@ -75,7 +76,7 @@ of the project and the flows of the folder, in the shape of `run_flows.dart` in
 `setup-automation`. The command does not exist yet? Write it in the folder of
 the task flows and write its line into **Task flows**.
 
-## 3. Write the state-only flow
+## 3. Write the state-only preset
 
 1. Write one flow with one variant. The variant has `items: []`.
 2. Put the whole state into `scenario`: the sections the task needs, with their
@@ -83,8 +84,9 @@ the task flows and write its line into **Task flows**.
 3. Write `title` and `proves` as the state in words, for example "A seller with
    no listings". Write `entry` as the screen where the tester starts.
 
-A state that the app reads on start needs the restart that the scenario brings.
-The panel shows the restart screen after the import and after the start.
+A state that the app reads on start needs a restart. The panel asks for it when
+the tester applies a preset that changes a restart key. The import asks for no
+restart.
 
 ## 4. Expand, walk and record
 
@@ -123,7 +125,7 @@ or a mock key lands there, and the walk starts again.
 - The first argument is the flow name. The command reads the recordings of that
   flow and writes the one file.
 - The file holds exactly one flow with every variant. Each variant needs a passed
-  recording, or the command ends with an error.
+  recording, or the command ends with an error. A preset file holds one variant.
 - The command prints `{"qaExport", "flow"}` with the path and the name.
 - The file holds no mock answers. The mock of the tester's build answers.
 - Name the file after the flow, for example `<flow>.json`.
@@ -134,28 +136,29 @@ Give the tester the file and these instructions:
 
 1. Install the QA build of the same version and build number as the build that
    exported the file. Both stand in the file.
-2. Open the QA panel and tap `Import` above the search field of the Flows tab.
-3. Tap `Paste` after you copy the text of the file, or tap `Choose file`.
+2. Open the QA panel and tap the import icon in the header, left of the cross.
+3. Pick `Paste text` after you copy the text of the file, or pick `Choose file`.
    `Choose file` shows only when the app gives the panel a file picker.
-4. Restart the app. The flow stands in the group `Imported` of the Flows and
-   Autorun tabs after the restart.
-5. Import the file again to replace the flow. When the task ends, delete the
-   flow in the same sheet.
+4. Tap `Open` in the green snack. The app does not restart. A flow stands in the
+   section `Imported` of the Flows and Autorun tabs. A preset stands in the
+   Presets sheet.
+5. Import the file again to replace the flow or the preset. When the task ends,
+   delete it: `Delete imported flow` on the map of the flow, or the bin icon in
+   the Presets sheet.
 
-The sheet of imported flows shows `Recorded on <version> (<build>)` under each
-flow. A file with no build number shows `Recorded on <version>`. A file with no
-version shows `Recorded on an unknown build`. The sheet warns when the version
-or the build number differs from the build of the tester. The panel compares the
-build numbers only when both sides have one. The warning shows the app version as
-`<version> (<build>)`. The flow stays usable.
+The map of an imported flow and the row of an imported preset show `Imported ·
+Recorded on <version> (<build>)`. A file with no build number shows `Recorded on
+<version>`. A file with no version shows `Recorded on an unknown build`.
 
 The panel states the cause when it rejects a file. These causes exist:
 
 - the text is no JSON;
 - the file has a version that the build does not read;
 - the file holds no flow or more than one flow;
+- the flow mixes variants with steps and variants without steps;
 - the name cannot name a file;
 - the build has a flow of this name;
+- a preset of the tester has the name of the preset in the file;
 - the flow needs targets or mock keys that the build lacks, and the panel
   lists the ids and the keys;
 - a scenario does not fit the mock of the build.
@@ -164,8 +167,9 @@ The check reads the `valueKey` finders of the form `<scope>.<type>.<name>`. It
 does not read the `localeKey`, `text`, `calendarDay` and `dateText` finders.
 
 A flow of the build can get the name of an imported flow after an update. The
-imported flow then stays hidden, and the sheet marks it. The sheet marks a
-stored flow too when a newer build lacks one of its targets or keys.
+imported flow then shows on the Flows tab as a grey card with the reason, and
+the Autorun tab leaves it out. The same card shows a stored flow when a newer
+build lacks one of its targets or keys.
 
 ## 7. Verify
 

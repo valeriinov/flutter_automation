@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.19.0
+
+- Breaking: `AutomationImportedFlowsSheet`, its export, the button `Import` of
+  the Flows tab and the strings `importFlows`, `importedFlows` and
+  `importedFlowSkipped` are removed. The header of the root page holds one import
+  icon, left of the cross, on every tab. Its menu has `Paste text` and `Choose
+  file`.
+- Breaking: `AutomationStoredFlow` loses `isSkipped` and `isReadable`. It has
+  `flow` and `unavailableReason`, an `AutomationFlowUnavailableReason` with a
+  `kind` (`nameTaken`, `missingInBuild`, `unreadable`) and the missing `targets`
+  and `keys`. `AutomationFlowImport.listStored` gives an
+  `AutomationStoredImports` with `flows` and `presets`, and no longer a list.
+- Breaking: `AutomationFlowImportResult.saved` takes the `kind` of the file.
+  `AutomationFlowImportFailure` has `presetNameTaken` and `mixedVariants`. The
+  `subject` of `missingInBuild` reads `targets: <ids>; mock keys: <keys>`, and
+  `importMissingInBuild` reads "This build lacks <subject>.".
+- Breaking: the pages read the flows of the group `Imported` from
+  `AutomationPanelController`, not from the catalogue. The controller gets
+  `importedFlows`, `importedPresets`, `buildFlows`, `availableImportedFlows`,
+  `flows`, `loadImported`, `deleteImportedFlow` and `deleteImportedPreset`.
+- Breaking: `AutomationPanelFrame` takes `action`, a widget of the header left of
+  the cross. `AutomationPanelLauncher` wraps the panel in its own
+  `ScaffoldMessenger` and `Scaffold`.
+- An import saves the file and asks for no restart. A snack inside the panel
+  tells the result: a green one with `Open` (the map of the flow or the Presets
+  sheet) or a red one with the reason. The app restarts only on the start of a
+  flow and on the apply of a preset that changes a restart key.
+- A file whose variants all have steps is a flow. A file with one variant and no
+  steps is a preset in `imported_presets/`, which the Presets sheet lists with
+  `Imported · Recorded on ...`. A file of `imported/` with one variant and no
+  steps reads as a preset. Any other file is rejected.
+- Flows and Autorun have the chips `All` and `Imported (N)` under the search.
+  `N` counts the imported flows the tester can start. All adds the section
+  `Imported`. On Flows, a flow the tester cannot start is a grey card with the
+  reason and a delete button. Autorun leaves it out.
+- The map of an imported flow shows `Imported · Recorded on ...` and the button
+  `Delete imported flow`.
+- The map of an imported flow shows an orange line under `Imported · Recorded
+  on ...` when the file names another version than `appVersion`, or another
+  build when both sides have one.
+- `AutomationFlowImport.merge` adds the `dateFormats` and `dateValueKeys` of the
+  imported files, which the player reads from the catalogue of the definition.
+- An import of a preset deletes the flow file of the name, and an import of a
+  flow deletes the preset of the name.
+- `AutomationPanelFrame` takes `warning`, an orange line under the `subtitle`.
+  `AutomationImportMenu`, `AutomationImportFilter`, `AutomationEmptyImported`
+  and `AutomationUnavailableFlowTile` are exported.
+
 ## 0.18.0
 
 - Breaking: `AutomationFlowImport.importText` requires `targetIds`. `merge`

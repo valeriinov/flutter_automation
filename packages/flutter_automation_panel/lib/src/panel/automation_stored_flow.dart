@@ -1,4 +1,5 @@
 import 'package:flutter_automation_mock/mock_catalogue.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_unavailable_reason.dart';
 
 /// {@category Utils}
 ///
@@ -8,21 +9,24 @@ final class AutomationStoredFlow {
   /// Name of the flow file.
   final String name;
 
-  /// Whether `AutomationFlowImport.merge` leaves the flow out of the
-  /// catalogue.
-  final bool isSkipped;
+  /// The flow of the file, in the `Imported` group. Missing when the file
+  /// does not read.
+  final AutomationCatalogueFlow? flow;
 
   /// The app the file names, missing when the file names none or does not
   /// read.
   final AutomationCatalogueApp? app;
 
-  /// Whether the file reads as a catalogue.
-  final bool isReadable;
+  /// Why the panel does not offer the flow to start, missing when it does.
+  final AutomationFlowUnavailableReason? unavailableReason;
 
   const AutomationStoredFlow({
     required this.name,
-    required this.isSkipped,
+    required this.flow,
     required this.app,
-    required this.isReadable,
+    required this.unavailableReason,
   });
+
+  /// Whether the panel offers the flow to start.
+  bool get isAvailable => unavailableReason == null;
 }

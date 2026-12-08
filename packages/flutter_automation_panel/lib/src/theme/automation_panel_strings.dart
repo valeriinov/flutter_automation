@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
+import 'package:flutter_automation_mock/mock_catalogue.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_unavailable_reason.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_scope.dart';
 
 /// {@category Theme}
@@ -62,14 +64,14 @@ class AutomationPanelStrings {
   /// Button that opens the presets.
   String get presets => 'Presets';
 
-  /// Button that opens the imported flows sheet.
-  String get importFlows => 'Import';
-
-  /// Title of the imported flows sheet.
-  String get importedFlows => 'Imported flows';
+  /// Tooltip of the header icon that imports a flow or a preset.
+  String get importTooltip => 'Import flow or preset';
 
   /// Title of the group of imported flows in the Flows list.
   String get importedFlowsGroup => 'Imported';
+
+  /// Label of the filter chip that shows every flow.
+  String get allFilter => 'All';
 
   /// Button that clears every override.
   String get reset => 'Reset';
@@ -143,29 +145,33 @@ class AutomationPanelStrings {
   /// Tooltip of the button that deletes a preset.
   String get deletePreset => 'Delete preset';
 
-  /// Button that imports a flow from the clipboard.
-  String get pasteFlow => 'Paste';
+  /// Menu item that imports a flow or a preset from the clipboard.
+  String get pasteFlow => 'Paste text';
 
-  /// Button that imports a flow from a file.
+  /// Menu item that imports a flow or a preset from a file.
   String get chooseFile => 'Choose file';
 
-  /// Text of the imported flows sheet when it lists no flow.
-  String get noImportedFlows => 'No imported flows yet';
+  /// Title of the Imported filter when it shows no flow.
+  String get noImportedFlows => 'No imported flows';
 
-  /// Tooltip of the button that deletes an imported flow.
+  /// The text before the import icon in the hint of an empty Imported filter.
+  String get noImportedFlowsHintBefore =>
+      'Import a flow from a file or text with ';
+
+  /// The text after the import icon in the hint of an empty Imported filter.
+  String get noImportedFlowsHintAfter => ' in the header.';
+
+  /// Tooltip and label of the button that deletes an imported flow.
   String get deleteImportedFlow => 'Delete imported flow';
 
-  /// What the delete of an imported flow means.
-  String get deleteImportedFlowMessage =>
-      'The flow leaves the panel when the app starts again. You cannot get it '
-      'back.';
+  /// Action of the snack that shows what an import added.
+  String get openImported => 'Open';
 
-  /// Mark of an imported flow that the panel leaves out. The build has a flow
-  /// of its name, the build lacks a target or a key of the flow, or the file
-  /// does not read.
-  String get importedFlowSkipped =>
-      'Hidden: the build has a flow of this name, the build lacks a target or '
-      'a key of the flow, or the file does not read';
+  /// What the delete of an imported flow means.
+  String get deleteImportedFlowMessage => 'You cannot get the flow back.';
+
+  /// Why an imported flow is unavailable: the file does not read.
+  String get importedFlowUnreadable => 'The file does not read.';
 
   /// Line of an imported flow whose file names no app.
   String get importedFlowRecordedOnUnknown => 'Recorded on an unknown build';
@@ -434,6 +440,48 @@ class AutomationPanelStrings {
     return 'This build has a flow named "$name".';
   }
 
+  /// Why an import failed: a preset of the tester has the name [name].
+  String importPresetNameTaken(String name) {
+    return 'A preset named "$name" exists.';
+  }
+
+  /// Why an import failed: the flow [name] is neither a flow with steps in
+  /// each variant nor one variant without steps.
+  String importMixedVariants(String name) {
+    return 'The flow "$name" is neither a flow with steps in each variant '
+        'nor one variant without steps.';
+  }
+
+  /// Text of the snack after a rejected import. The [reason] parameter is the
+  /// reason of the rejection.
+  String importRejected(String reason) => 'Not added. $reason';
+
+  /// Text of the snack after an import that saved a flow. The [title]
+  /// parameter is the title of the flow.
+  String importedFlowAdded(String title) {
+    return 'Flow "$title" added to Imported';
+  }
+
+  /// Text of the snack after an import that saved a preset. The [name]
+  /// parameter is the name of the preset.
+  String importedPresetAdded(String name) {
+    return 'Preset "$name" added to Presets';
+  }
+
+  /// The recorded-on line of an imported file that names [app], or a line
+  /// for an unknown build when [app] is `null`.
+  String importedRecordedOnLine(AutomationCatalogueApp? app) {
+    if (app == null) {
+      return importedFlowRecordedOnUnknown;
+    }
+
+    return importedFlowRecordedOn(app.version, app.build);
+  }
+
+  /// Line under an imported flow or preset. It says the item came from an
+  /// import and gives the [recordedOn] line, see [importedFlowRecordedOn].
+  String importedDetail(String recordedOn) => 'Imported · $recordedOn';
+
   /// Why an import failed: a scenario of [variant], written as `flow/variant`,
   /// does not fit the mock of this build.
   String importBrokenScenario(String variant) {
@@ -442,10 +490,35 @@ class AutomationPanelStrings {
 
   /// Why an import failed: the flow names what this build lacks. The
   /// [missing] text lists the targets and the mock keys, such as
-  /// `targets a, b; mock keys section.key`.
+  /// `targets: a, b; mock keys: section.key`.
   String importMissingInBuild(String missing) {
-    return 'This build lacks: $missing.';
+    return 'This build lacks $missing.';
   }
+
+  /// Why the imported flow [name] is unavailable, as a line without a final
+  /// period. The [reason] parameter holds the kind and what the build lacks.
+  String importedFlowUnavailable(
+    String name,
+    AutomationFlowUnavailableReason reason,
+  ) {
+    final sentence = switch (reason.kind) {
+      AutomationFlowUnavailableKind.nameTaken => importNameTaken(name),
+      AutomationFlowUnavailableKind.missingInBuild => importMissingInBuild(
+        reason.missing,
+      ),
+      AutomationFlowUnavailableKind.unreadable => importedFlowUnreadable,
+    };
+
+    if (!sentence.endsWith('.')) {
+      return sentence;
+    }
+
+    return sentence.substring(0, sentence.length - 1);
+  }
+
+  /// Label of the filter chip that shows the imported flows, with their
+  /// [count].
+  String importedFilter(int count) => 'Imported ($count)';
 
   /// Line of an imported flow: the [version] and the [build] of the app that
   /// the file names. The [build] is `null` when the app has none.

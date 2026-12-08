@@ -382,13 +382,16 @@ class _PanelLayer extends StatelessWidget {
       data: theme.toThemeData(),
       child: AutomationPanelScope(
         controller: controller,
-        child: Material(
-          color: theme.background,
-          child: HeroControllerScope.none(
-            child: Navigator(
-              key: controller.navigatorKey,
-              onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => const AutomationPanel(),
+        child: ScaffoldMessenger(
+          child: Scaffold(
+            backgroundColor: theme.background,
+            resizeToAvoidBottomInset: false,
+            body: HeroControllerScope.none(
+              child: Navigator(
+                key: controller.navigatorKey,
+                onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => const AutomationPanel(),
+                ),
               ),
             ),
           ),

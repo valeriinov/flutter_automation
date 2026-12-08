@@ -4,7 +4,10 @@ import 'package:collection/collection.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/src/panel/automation_flow_compatibility.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_unavailable_reason.dart';
 import 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_imports.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_preset.dart';
 
 /// {@category Utils}
 ///
@@ -25,6 +28,13 @@ enum AutomationFlowImportFailure {
   /// The flow has the name of a flow of this build.
   nameTaken,
 
+  /// The file has a preset's name that a preset of the tester already holds.
+  presetNameTaken,
+
+  /// The flow is neither a flow with steps in each variant nor one variant
+  /// without steps.
+  mixedVariants,
+
   /// A scenario of a variant breaks the read of a section of the mock.
   brokenScenario,
 
@@ -35,26 +45,44 @@ enum AutomationFlowImportFailure {
 
 /// {@category Utils}
 ///
+/// What a saved file is.
+enum AutomationFlowImportKind {
+  /// Each variant has steps: the file is a flow.
+  flow,
+
+  /// One variant has no steps: the file is a preset of its scenario.
+  preset,
+}
+
+/// {@category Utils}
+///
 /// What [AutomationFlowImport.importText] did with a text.
 final class AutomationFlowImportResult {
-  /// Name of the flow the text saved, missing after a rejection.
+  /// Name of the flow or the preset the text saved, missing after a
+  /// rejection.
   final String? name;
+
+  /// What the text saved, missing after a rejection.
+  final AutomationFlowImportKind? kind;
 
   /// Why the import rejected the text, missing after a save.
   final AutomationFlowImportFailure? failure;
 
   /// What the failure names. A broken scenario names `flow/variant`. Missing
   /// what the build lacks name the sorted target ids and the sorted mock
-  /// keys, as `targets a, b; mock keys section.key`. The other failures name
-  /// the flow or nothing.
+  /// keys, as `targets: a, b; mock keys: section.key`. The other failures
+  /// name the flow or nothing.
   final String subject;
 
-  const AutomationFlowImportResult.saved(String this.name)
-    : failure = null,
+  const AutomationFlowImportResult.saved(
+    String this.name,
+    AutomationFlowImportKind this.kind,
+  ) : failure = null,
       subject = '';
 
   const AutomationFlowImportResult.rejected(this.failure, [this.subject = ''])
-    : name = null;
+    : name = null,
+      kind = null;
 
   /// Whether the import saved the text.
   bool get isSaved => failure == null;
@@ -65,9 +93,14 @@ final class AutomationFlowImportResult {
 /// Brings a flow from a file or a text into an app.
 ///
 /// The import checks the text and keeps one file per flow in the state store.
-/// The panel starts with the stored flows added to its catalogue.
+/// The panel starts with the stored flows added to its catalogue and reads
+/// the stored files again after each import and each delete.
 ///
-/// A flow file is a catalogue of version 2 with one flow.
+/// A file is a catalogue of version 2 with one flow. When each variant of the
+/// flow has steps, the file is a flow and lands in `imported/`. When the flow
+/// has one variant with no steps, the file is a preset of the scenario of that
+/// variant and lands in `imported_presets/`. The import rejects a file of
+/// another shape.
 abstract final class AutomationFlowImport {
   /// Name of the group that holds the imported flows.
   static const groupName = 'Imported';
@@ -77,8 +110,12 @@ abstract final class AutomationFlowImport {
     title: {'en': 'Imported'},
   );
 
-  /// Checks [text] and saves its flow as an imported flow of [store].
-  /// The new file replaces the file of the flow of the same name.
+  /// Checks [text] and saves its flow as an imported flow of [store]. A flow
+  /// with one variant and no steps saves its scenario as an imported preset.
+  /// The new file replaces the file of the same name.
+  ///
+  /// A preset takes the name of its flow. A preset of the tester under that
+  /// name rejects the text.
   ///
   /// The [catalogue] parameter is the catalogue of the build. A flow of it
   /// outside the [groupName] group keeps its name. The [sections] parameter
@@ -109,13 +146,32 @@ abstract final class AutomationFlowImport {
       );
     }
 
-    final rejection = _check(parsed, catalogue, sections, targetIds);
+    final rejection = await _check(
+      parsed,
+      catalogue,
+      store,
+      sections,
+      targetIds,
+    );
 
     if (rejection != null) {
       return rejection;
     }
 
     final flow = parsed.flows.single;
+
+    if (_isPresetFlow(flow)) {
+      await store.saveImportedPreset(flow.name, {
+        'app': ?parsed.app?.toJson(),
+        'scenario': flow.variants.single.scenario,
+      });
+      await store.deleteImportedFlow(flow.name);
+
+      return AutomationFlowImportResult.saved(
+        flow.name,
+        AutomationFlowImportKind.preset,
+      );
+    }
 
     await store.saveImportedFlow(
       flow.name,
@@ -126,20 +182,28 @@ abstract final class AutomationFlowImport {
         app: parsed.app,
       ).toJson(),
     );
+    await store.deleteImportedPreset(flow.name);
 
-    return AutomationFlowImportResult.saved(flow.name);
+    return AutomationFlowImportResult.saved(
+      flow.name,
+      AutomationFlowImportKind.flow,
+    );
   }
 
-  /// Adds the imported flows of [store] to [catalogue] in the [groupName]
-  /// group.
+  /// Adds the `dateFormats` and `dateValueKeys` of the imported files of
+  /// [store] to [catalogue].
   ///
-  /// A flow of [catalogue] wins over an imported flow of the same name.
-  /// The merge drops that imported flow and each stored file that does not
-  /// read. It also drops an imported flow that names a target outside
-  /// [targetIds] or a key outside [sections]. The check of the targets runs
-  /// only when [targetIds] is not `null`.
-  /// The date formats of the imported files join those of [catalogue], which
-  /// wins on a shared key. A `null` [store] gives [catalogue].
+  /// The player reads both from the catalogue of the panel definition, so a
+  /// project passes the result as that catalogue. The pages read the imported
+  /// flows from the controller, not from the catalogue.
+  ///
+  /// The result also holds the imported flows in the [groupName] group. A flow
+  /// of [catalogue] wins over an imported flow of the same name. The merge
+  /// drops that imported flow and each stored file that does not read. It also
+  /// drops an imported flow that names a target outside [targetIds] or a key
+  /// outside [sections]. The check of the targets runs only when [targetIds]
+  /// is not `null`. [catalogue] wins on a shared date key. A `null` [store]
+  /// gives [catalogue].
   static Future<AutomationCatalogue> merge(
     AutomationCatalogue catalogue, {
     required AutomationStateStore? store,
@@ -161,7 +225,7 @@ abstract final class AutomationFlowImport {
 
       for (final flow in stored?.flows ?? const <AutomationCatalogueFlow>[]) {
         if (!flows.any((other) => other.name == flow.name) &&
-            _isCompatible(flow, sectionsByName, targetIds)) {
+            _findMissing(flow, sectionsByName, targetIds) == null) {
           flows.add(flow);
           added.add(_inGroup(flow));
           dateFormats.addAll(stored?.dateFormats ?? const {});
@@ -186,45 +250,66 @@ abstract final class AutomationFlowImport {
     );
   }
 
-  /// The imported files of [store], each with its name, whether [merge]
-  /// leaves it out of [catalogue], and the app it names.
+  /// The imported files of [store]: the flow files and the preset files.
   ///
-  /// [merge] leaves a flow out in three cases. A flow of the build has the
-  /// same name. The flow names a target outside [targetIds] or a key outside
-  /// [sections]. The file does not read. A `null` [store] gives no file.
-  static Future<List<AutomationStoredFlow>> listStored(
+  /// A flow file gets an `unavailableReason` in three cases. A flow of the
+  /// build has the same name. The flow names a target outside [targetIds] or a
+  /// key outside [sections]. The file does not read. The check of the targets
+  /// runs only when [targetIds] is not `null`.
+  ///
+  /// A file of `imported/` whose flow has one variant with no steps reads as a
+  /// preset, with `isFlowFile` set. A `null` [store] gives no file.
+  static Future<AutomationStoredImports> listStored(
     AutomationCatalogue catalogue, {
     required AutomationStateStore? store,
     required List<MockSection<Object?>> sections,
     required Set<String>? targetIds,
   }) async {
     if (store == null) {
-      return const [];
+      return const AutomationStoredImports();
     }
 
     final sectionsByName = AutomationFlowCompatibility.indexSections(sections);
-    final files = <AutomationStoredFlow>[];
+    final flows = <AutomationStoredFlow>[];
+    final presets = <AutomationStoredPreset>[];
 
     for (final name in await store.listImportedFlows()) {
       final stored = _tryRead(await store.readImportedFlow(name));
+      final flow = stored?.flows.firstOrNull;
 
-      files.add(
-        AutomationStoredFlow(
-          name: name,
-          isSkipped: _isSkipped(
-            stored,
-            name,
-            catalogue,
-            sectionsByName,
-            targetIds,
+      if (stored != null && flow != null && _isPresetFlow(flow)) {
+        presets.add(
+          AutomationStoredPreset(
+            name: name,
+            scenario: flow.variants.single.scenario,
+            app: stored.app,
+            isFlowFile: true,
           ),
-          app: stored?.app,
-          isReadable: stored != null,
-        ),
-      );
+        );
+      } else {
+        flows.add(
+          AutomationStoredFlow(
+            name: name,
+            flow: flow == null ? null : _inGroup(flow),
+            app: stored?.app,
+            unavailableReason: _describeUnavailable(
+              flow,
+              catalogue,
+              sectionsByName,
+              targetIds,
+            ),
+          ),
+        );
+      }
     }
 
-    return files;
+    for (final name in await store.listImportedPresets()) {
+      presets.add(_readPreset(name, await store.readImportedPreset(name)));
+    }
+
+    presets.sort((first, second) => first.name.compareTo(second.name));
+
+    return AutomationStoredImports(flows: flows, presets: presets);
   }
 
   static Map<String, Object?> _decode(String text) {
@@ -237,12 +322,13 @@ abstract final class AutomationFlowImport {
     return json;
   }
 
-  static AutomationFlowImportResult? _check(
+  static Future<AutomationFlowImportResult?> _check(
     AutomationCatalogue parsed,
     AutomationCatalogue catalogue,
+    AutomationStateStore store,
     List<MockSection<Object?>> sections,
     Set<String>? targetIds,
-  ) {
+  ) async {
     if (parsed.flows.length != 1) {
       return const AutomationFlowImportResult.rejected(
         AutomationFlowImportFailure.flowCount,
@@ -250,27 +336,30 @@ abstract final class AutomationFlowImport {
     }
 
     final flow = parsed.flows.single;
+    final shapeRejection = _checkShape(flow, catalogue);
 
-    if (!AutomationStateStore.isPlainFileName(flow.name)) {
+    if (shapeRejection != null) {
+      return shapeRejection;
+    }
+
+    if (_isPresetFlow(flow) &&
+        (await store.listPresets()).contains(flow.name)) {
       return AutomationFlowImportResult.rejected(
-        AutomationFlowImportFailure.invalidName,
+        AutomationFlowImportFailure.presetNameTaken,
         flow.name,
       );
     }
 
-    if (_isBuildFlow(catalogue, flow.name)) {
-      return AutomationFlowImportResult.rejected(
-        AutomationFlowImportFailure.nameTaken,
-        flow.name,
-      );
-    }
+    final missing = _findMissing(
+      flow,
+      AutomationFlowCompatibility.indexSections(sections),
+      targetIds,
+    );
 
-    final missing = _describeMissing(flow, sections, targetIds);
-
-    if (missing.isNotEmpty) {
+    if (missing != null) {
       return AutomationFlowImportResult.rejected(
         AutomationFlowImportFailure.missingInBuild,
-        missing,
+        missing.missing,
       );
     }
 
@@ -286,23 +375,32 @@ abstract final class AutomationFlowImport {
     return null;
   }
 
-  static String _describeMissing(
+  static AutomationFlowImportResult? _checkShape(
     AutomationCatalogueFlow flow,
-    List<MockSection<Object?>> sections,
-    Set<String>? targetIds,
+    AutomationCatalogue catalogue,
   ) {
-    final targets = targetIds == null
-        ? const <String>[]
-        : AutomationFlowCompatibility.findMissingTargets(flow, targetIds);
-    final keys = AutomationFlowCompatibility.findMissingKeys(
-      flow,
-      AutomationFlowCompatibility.indexSections(sections),
-    );
+    if (!AutomationStateStore.isPlainFileName(flow.name)) {
+      return AutomationFlowImportResult.rejected(
+        AutomationFlowImportFailure.invalidName,
+        flow.name,
+      );
+    }
 
-    return [
-      if (targets.isNotEmpty) 'targets ${targets.join(', ')}',
-      if (keys.isNotEmpty) 'mock keys ${keys.join(', ')}',
-    ].join('; ');
+    if (_isBuildFlow(catalogue, flow.name)) {
+      return AutomationFlowImportResult.rejected(
+        AutomationFlowImportFailure.nameTaken,
+        flow.name,
+      );
+    }
+
+    if (!_isStepFlow(flow) && !_isPresetFlow(flow)) {
+      return AutomationFlowImportResult.rejected(
+        AutomationFlowImportFailure.mixedVariants,
+        flow.name,
+      );
+    }
+
+    return null;
   }
 
   static bool _isBuildFlow(AutomationCatalogue catalogue, String name) {
@@ -311,37 +409,74 @@ abstract final class AutomationFlowImport {
     );
   }
 
-  static bool _isSkipped(
-    AutomationCatalogue? stored,
-    String name,
+  static AutomationFlowUnavailableReason? _describeUnavailable(
+    AutomationCatalogueFlow? flow,
     AutomationCatalogue catalogue,
     Map<String, MockSection<Object?>> sectionsByName,
     Set<String>? targetIds,
   ) {
-    return stored == null ||
-        _isBuildFlow(catalogue, name) ||
-        !stored.flows.every(
-          (flow) => _isCompatible(flow, sectionsByName, targetIds),
-        );
+    if (flow == null) {
+      return const AutomationFlowUnavailableReason(
+        kind: AutomationFlowUnavailableKind.unreadable,
+      );
+    }
+
+    if (_isBuildFlow(catalogue, flow.name)) {
+      return const AutomationFlowUnavailableReason(
+        kind: AutomationFlowUnavailableKind.nameTaken,
+      );
+    }
+
+    return _findMissing(flow, sectionsByName, targetIds);
   }
 
-  static bool _isCompatible(
+  static AutomationFlowUnavailableReason? _findMissing(
     AutomationCatalogueFlow flow,
     Map<String, MockSection<Object?>> sectionsByName,
     Set<String>? targetIds,
   ) {
-    final hasMissingTargets =
-        targetIds != null &&
-        AutomationFlowCompatibility.findMissingTargets(
-          flow,
-          targetIds,
-        ).isNotEmpty;
+    final targets = targetIds == null
+        ? const <String>[]
+        : AutomationFlowCompatibility.findMissingTargets(flow, targetIds);
+    final keys = AutomationFlowCompatibility.findMissingKeys(
+      flow,
+      sectionsByName,
+    );
 
-    return !hasMissingTargets &&
-        AutomationFlowCompatibility.findMissingKeys(
-          flow,
-          sectionsByName,
-        ).isEmpty;
+    if (targets.isEmpty && keys.isEmpty) {
+      return null;
+    }
+
+    return AutomationFlowUnavailableReason(
+      kind: AutomationFlowUnavailableKind.missingInBuild,
+      targets: targets,
+      keys: keys,
+    );
+  }
+
+  static bool _isStepFlow(AutomationCatalogueFlow flow) {
+    return flow.variants.isNotEmpty &&
+        flow.variants.every((variant) => variant.steps.isNotEmpty);
+  }
+
+  static bool _isPresetFlow(AutomationCatalogueFlow flow) {
+    return flow.variants.length == 1 && flow.variants.single.steps.isEmpty;
+  }
+
+  static AutomationStoredPreset _readPreset(
+    String name,
+    Map<String, Object?> json,
+  ) {
+    final app = json['app'];
+    final scenario = json['scenario'];
+
+    return AutomationStoredPreset(
+      name: name,
+      scenario: scenario is Map<String, Object?> ? scenario : const {},
+      app: app is Map<String, Object?>
+          ? AutomationCatalogueApp.fromJson(app)
+          : null,
+    );
   }
 
   static String? _findBrokenVariant(

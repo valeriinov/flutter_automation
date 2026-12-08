@@ -204,3 +204,32 @@ Future<void> _apply(
 
   await controller.updateScenario(scenario);
 }
+
+/// {@category Widgets}
+///
+/// Shows the sheet that asks the tester to delete the imported flow [name] of
+/// [controller]. The delete leaves the flow out of the lists at once and asks
+/// for no restart.
+///
+/// The sheet calls [onDeleted] after the delete, such as to close the page of
+/// the flow.
+Future<void> showAutomationDeleteImportedFlowSheet({
+  required BuildContext context,
+  required AutomationPanelController controller,
+  required String name,
+  VoidCallback? onDeleted,
+}) {
+  final strings = AutomationPanelStrings.of(context);
+
+  return showAutomationConfirmSheet(
+    context: context,
+    title: strings.deleteImportedFlowQuestion(name),
+    message: strings.deleteImportedFlowMessage,
+    confirmLabel: strings.delete,
+    onConfirmPressed: () async {
+      await controller.deleteImportedFlow(name);
+
+      onDeleted?.call();
+    },
+  );
+}
