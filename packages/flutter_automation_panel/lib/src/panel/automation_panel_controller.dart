@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -6,9 +7,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/src/pages/automation_catalogue_text.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_import.dart';
 import 'package:flutter_automation_panel/src/panel/automation_journal_record.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_definition.dart';
 import 'package:flutter_automation_panel/src/panel/automation_run_summary.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_preset.dart';
 import 'package:flutter_automation_panel/src/player/automation_flow_player.dart';
 import 'package:flutter_automation_panel/src/player/automation_player_exception.dart';
 
@@ -24,6 +28,11 @@ import 'package:flutter_automation_panel/src/player/automation_player_exception.
 /// [AutomationFlowPlayer] does each step inside the app. The controller
 /// handles the system back button while the panel is open and while a walk
 /// runs. The project therefore creates it before the app builds its widgets.
+///
+/// The controller also holds the imported flows and presets of the state
+/// store. It reads them when it starts and again at [loadImported]. The flows
+/// of the catalogue outside the `Imported` group and the available imported
+/// flows make up [flows].
 class AutomationPanelController extends ChangeNotifier
     with WidgetsBindingObserver {
   /// The definition the panel shows.
@@ -60,7 +69,11 @@ class AutomationPanelController extends ChangeNotifier
   Map<String, MockApiFailure> _variantFailures = const {};
   int _resolvedForkStep = -1;
   String? _forkSelection;
+  List<AutomationStoredFlow> _importedFlows = const [];
+  List<AutomationStoredPreset> _importedPresets = const [];
+  int _importedLoadToken = 0;
   int _runToken = 0;
+  Completer<void>? _firstImportedLoad;
   bool _hasResumed = false;
   bool _isDisposed = false;
   Stopwatch? _runWatch;
@@ -86,6 +99,7 @@ class AutomationPanelController extends ChangeNotifier
     });
 
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
+    _loadFirstImported();
   }
 
   /// The mock the panel changes.
@@ -103,6 +117,35 @@ class AutomationPanelController extends ChangeNotifier
 
   /// Whether the scenario differs from the mock defaults.
   bool get isChanged => mock.scenario.toJson().isNotEmpty;
+
+  /// The flow files of the state store, with the reason a file is
+  /// unavailable. Empty until the first [loadImported] ends.
+  List<AutomationStoredFlow> get importedFlows => _importedFlows;
+
+  /// The imported presets of the state store, with the files of `imported/`
+  /// that hold a scenario and no steps.
+  List<AutomationStoredPreset> get importedPresets => _importedPresets;
+
+  /// The flows of the catalogue of the build, which have no `Imported` group.
+  List<AutomationCatalogueFlow> get buildFlows {
+    return definition.catalogue.flows
+        .where((flow) => flow.group != AutomationFlowImport.groupName)
+        .toList();
+  }
+
+  /// The imported flows the panel offers to start, in the `Imported` group.
+  List<AutomationCatalogueFlow> get availableImportedFlows {
+    return [
+      for (final stored in _importedFlows)
+        if (stored.isAvailable) ?stored.flow,
+    ];
+  }
+
+  /// Every flow the panel can start: [buildFlows], then
+  /// [availableImportedFlows].
+  List<AutomationCatalogueFlow> get flows {
+    return [...buildFlows, ...availableImportedFlows];
+  }
 
   /// The walk in progress, missing when none runs.
   AutomationWalkProgress? get walk => mock.walk;
@@ -537,14 +580,21 @@ class AutomationPanelController extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Starts the autorun that the last launch saved. The launcher calls it once
-  /// after its first frame.
-  void resumeWalk() {
+  /// Starts the autorun that the last launch saved, after the first read of
+  /// the imported flows ends. The launcher calls it once after its first
+  /// frame.
+  Future<void> resumeWalk() async {
     if (_hasResumed) {
       return;
     }
 
     _hasResumed = true;
+
+    await _firstImportedLoad?.future;
+
+    if (_isDisposed) {
+      return;
+    }
 
     if (walk?.mode == AutomationWalkMode.autorun) {
       runWalk();
@@ -556,6 +606,69 @@ class AutomationPanelController extends ChangeNotifier
     isWalkExpanded = !isWalkExpanded;
 
     notifyListeners();
+  }
+
+  /// Reads the imported flows and presets of the state store again and tells
+  /// the listeners. It sets no restart flag.
+  ///
+  /// The project calls it after it saves an imported file. The controller
+  /// keeps the result of the call that started last.
+  Future<void> loadImported() async {
+    final store = mock.stateStore;
+
+    if (store == null) {
+      return;
+    }
+
+    final token = ++_importedLoadToken;
+
+    final stored = await AutomationFlowImport.listStored(
+      definition.catalogue,
+      store: store,
+      sections: mock.sections,
+      targetIds: definition.targetIds,
+    );
+
+    if (token != _importedLoadToken) {
+      return;
+    }
+
+    _importedFlows = stored.flows;
+    _importedPresets = stored.presets;
+
+    notifyListeners();
+  }
+
+  /// Deletes the imported flow file [name] and drops the flow from the lists.
+  /// A walk of that flow ends first. A walk of a flow of the build with the
+  /// same name goes on.
+  Future<void> deleteImportedFlow(String name) async {
+    final isWalked =
+        walk?.flow == name &&
+        availableImportedFlows.any((flow) => flow.name == name);
+
+    if (isWalked) {
+      await exitWalk();
+    }
+
+    await mock.stateStore?.deleteImportedFlow(name);
+    await loadImported();
+  }
+
+  /// Deletes the imported preset [name] and drops it from the list.
+  Future<void> deleteImportedPreset(String name) async {
+    final store = mock.stateStore;
+    final preset = _importedPresets.firstWhereOrNull(
+      (preset) => preset.name == name,
+    );
+
+    if (preset?.isFlowFile ?? false) {
+      await store?.deleteImportedFlow(name);
+    } else {
+      await store?.deleteImportedPreset(name);
+    }
+
+    await loadImported();
   }
 
   /// Shows the panel page of the app.
@@ -591,10 +704,20 @@ class AutomationPanelController extends ChangeNotifier
     super.dispose();
   }
 
+  Future<void> _loadFirstImported() async {
+    final load = Completer<void>();
+
+    _firstImportedLoad = load;
+
+    try {
+      await loadImported();
+    } finally {
+      load.complete();
+    }
+  }
+
   AutomationCatalogueFlow? _findFlow(String name) {
-    return definition.catalogue.flows.firstWhereOrNull(
-      (flow) => flow.name == name,
-    );
+    return flows.firstWhereOrNull((flow) => flow.name == name);
   }
 
   String? _resolvePathKey(Map<String, Object> overrides, String path) {

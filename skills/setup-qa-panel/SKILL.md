@@ -52,10 +52,12 @@ from `example/lib/panel/example_panel.dart` in the package repository:
    Then call `AutomationFlowImport.merge(catalogue ?? const
    AutomationCatalogue(), store: mock.stateStore, sections: mock.sections,
    targetIds: <target ids>)` and pass its result as the `catalogue`. It adds the
-   flows that a tester imports, and leaves out a stored flow that names a
-   target or a key the build lacks. A `null` store returns the catalogue. Add
-   `onPickFile` only when the project has a file picker. The `Import` button of
-   the Flows tab shows only when the mock has a state store.
+   `dateFormats` and `dateValueKeys` of the imported files, which the player
+   reads from the catalogue of the definition. A `null` store returns the
+   catalogue. The panel reads the imported flows and presets from its
+   controller, so an import needs no restart. Add `onPickFile` only when the
+   project has a file picker.
+   The import icon in the header shows only when the mock has a state store.
    The `<target ids>` are the `AutomationTarget.id` of every value of every
    target enum of the **Targets folder**, as a `Set<String>`. A new target enum
    goes into the set in the same change. Add a test that fails when an enum of
@@ -64,9 +66,8 @@ from `example/lib/panel/example_panel.dart` in the package repository:
    target.
    Pass `appVersion` too: the version and the build number that the app reads at
    runtime through the platform package-info API, as `<version>+<build>`. Never
-   write a literal. The imported flows sheet warns about a flow recorded
-   on another version or build. The example of the package leaves `appVersion`
-   out because it has no version source.
+   write a literal. The example of the package leaves `appVersion` out because
+   it has no version source.
 2. `AutomationPanelController(AutomationPanelDefinition.standard(...))` takes the
    `mock`, the `catalogue`, the `isRestartRequired` flag of the bootstrap and one
    `AutomationSectionPanel.fromSection(section, api: <mock api>)` for each

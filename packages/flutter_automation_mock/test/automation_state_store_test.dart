@@ -21,6 +21,7 @@ void main() {
     _automationStateStore_should_rejectAPresetNameWithASeparator();
     _automationStateStore_should_saveReplaceListAndDeleteImportedFlows();
     _automationStateStore_should_rejectAnImportedFlowNameWithASeparator();
+    _automationStateStore_should_saveReplaceListAndDeleteImportedPresets();
     _automationStateStore_should_keepTheNewestRuns();
     _automationStateStore_should_keepTheRunItJustSaved();
     _automationStateStore_should_writeAReportAsIndentedJson();
@@ -195,6 +196,41 @@ void _automationStateStore_should_rejectAnImportedFlowNameWithASeparator() {
     expect(() => _sut.saveImportedFlow('../x', const {}), throwsArgumentError);
     expect(() => _sut.deleteImportedFlow('a/b'), throwsArgumentError);
   });
+}
+
+void _automationStateStore_should_saveReplaceListAndDeleteImportedPresets() {
+  test(
+    'AutomationStateStore should save replace list and delete imported presets',
+    () async {
+      await _sut.saveImportedPreset('b', {'scenario': <String, Object?>{}});
+      await _sut.saveImportedPreset('a', {
+        'scenario': {
+          'auth': {'codeDelay': 1},
+        },
+      });
+      await _sut.saveImportedPreset('a', {
+        'app': {'version': '1.0.0'},
+        'scenario': <String, Object?>{},
+      });
+
+      expect(await _sut.listImportedPresets(), ['a', 'b']);
+      expect(await _sut.readImportedPreset('a'), {
+        'app': {'version': '1.0.0'},
+        'scenario': <String, Object?>{},
+      });
+      expect(await _sut.listPresets(), isEmpty);
+      expect(await _sut.listImportedFlows(), isEmpty);
+
+      await _sut.deleteImportedPreset('a');
+
+      expect(await _sut.listImportedPresets(), ['b']);
+      expect(await _sut.readImportedPreset('a'), isEmpty);
+      expect(
+        () => _sut.saveImportedPreset('../x', const {}),
+        throwsArgumentError,
+      );
+    },
+  );
 }
 
 void _automationStateStore_should_keepTheNewestRuns() {

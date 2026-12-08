@@ -13,8 +13,9 @@ import 'package:flutter_automation_mock/src/state/automation_state.dart';
 /// scenario holds the failures and latencies of single paths. The launch
 /// reads it and keeps it. `presets/<name>.json` holds a scenario the tester
 /// saved. `imported/<flow>.json` holds a flow catalogue the tester imported.
-/// `runs/<id>/report.json` holds the report of a run; the store keeps
-/// the newest [maxRuns].
+/// `imported_presets/<name>.json` holds a preset the tester imported: the
+/// `scenario` and the `app` of the file. `runs/<id>/report.json` holds the
+/// report of a run; the store keeps the newest [maxRuns].
 ///
 /// A write goes to a temporary file first and a rename completes it, so a
 /// crash never leaves half a file. The writes of one folder run one after
@@ -27,6 +28,7 @@ final class AutomationStateStore {
   static const _stateFileName = 'state.json';
   static const _presetsFolder = 'presets';
   static const _importedFolder = 'imported';
+  static const _importedPresetsFolder = 'imported_presets';
   static const _runsFolder = 'runs';
   static const _reportFileName = 'report.json';
   static const _jsonExtension = '.json';
@@ -106,8 +108,8 @@ final class AutomationStateStore {
     }
   }
 
-  /// Whether [name] can name a preset, a run or an imported flow: it is not
-  /// blank, not `.` or `..`, and holds no path separator.
+  /// Whether [name] can name a preset, a run, an imported flow or an imported
+  /// preset: it is not blank, not `.` or `..`, and holds no path separator.
   static bool isPlainFileName(String name) {
     final isRelativeSegment = name == '.' || name == '..';
     final hasSeparator = name.contains('/') || name.contains('\\');
@@ -137,6 +139,35 @@ final class AutomationStateStore {
   /// Deletes the imported flow [name].
   Future<void> deleteImportedFlow(String name) async {
     final file = _resolveImportedFlow(name);
+
+    if (file.existsSync()) {
+      await file.delete();
+    }
+  }
+
+  /// Names of the imported presets, sorted.
+  Future<List<String>> listImportedPresets() {
+    return _listJsonNames(_importedPresetsFolder);
+  }
+
+  /// Reads the JSON of the imported preset [name], empty when it does not
+  /// exist. The JSON holds the `scenario` and the `app`.
+  Future<Map<String, Object?>> readImportedPreset(String name) {
+    return _readJson(_resolveImportedPreset(name));
+  }
+
+  /// Saves the JSON [preset] as the imported preset [name]. The JSON holds
+  /// the `scenario` and the `app`. The new file replaces the file of the same
+  /// name.
+  ///
+  /// Throws an [ArgumentError] when [name] is empty or holds a path separator.
+  Future<void> saveImportedPreset(String name, Map<String, Object?> preset) {
+    return _writeJson(_resolveImportedPreset(name), preset);
+  }
+
+  /// Deletes the imported preset [name].
+  Future<void> deleteImportedPreset(String name) async {
+    final file = _resolveImportedPreset(name);
 
     if (file.existsSync()) {
       await file.delete();
@@ -211,6 +242,12 @@ final class AutomationStateStore {
     _checkName(name);
 
     return File('$directory/$_importedFolder/$name$_jsonExtension');
+  }
+
+  File _resolveImportedPreset(String name) {
+    _checkName(name);
+
+    return File('$directory/$_importedPresetsFolder/$name$_jsonExtension');
   }
 
   void _checkName(String name) {

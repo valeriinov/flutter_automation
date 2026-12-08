@@ -240,66 +240,103 @@ only when the mock is on, and shows the tile only when the controller is not
 
 ## Imported flows
 
-A tester imports a flow file in the panel. The Flows tab holds the button
-`Import` above the search field. It opens `AutomationImportedFlowsSheet` with
-the title `Imported flows`. The button shows only when the mock has a state
-store.
+A tester imports a flow or a preset file in the panel. The header of the root
+page holds the import icon, left of the cross, on every tab. A tap opens a menu
+with `Paste text` and `Choose file`. The icon shows only when the mock has a
+state store. A nested page, such as the map of a flow, shows no icon.
 
-- `Paste` reads the clipboard and imports its text.
-- `Choose file` imports the text that `onPickFile` returns. The button shows
-  only when the definition has `onPickFile`. The callback gets the context of
-  the sheet and returns the text of the chosen file, or `null` when the tester
+- `Paste text` reads the clipboard and imports its text.
+- `Choose file` imports the text that `onPickFile` returns. The item shows only
+  when the definition has `onPickFile`. The callback gets the context of the
+  root page and returns the text of the chosen file, or `null` when the tester
   chooses none. `AutomationPanelDefinition.standard` takes it as a parameter.
-- The sheet lists the imported flows. Under each name it shows `Recorded on
-  <version> (<build>)`, `Recorded on <version>` when the file has no build, or
-  `Recorded on an unknown build` when the file has no `app`. It warns when the
-  version of the file differs from the version of `appVersion`, or when the
-  build differs and both sides have one. The warning shows the app version as
-  `<version> (<build>)`. The warning does not hide the flow. The sheet marks a
-  stored file that does not read, or that fails the check below. A bin icon
-  deletes a flow after the tester confirms. A delete of the flow of the running
-  walk ends the walk.
-- An import or a delete sets `isRestartRequired`. The flow appears in or leaves
-  the panel when the app starts again.
+- A file whose variants all have steps is a flow. It lands in `imported/`.
+  A file with one variant and no steps is a preset of the scenario of that
+  variant. It lands in `imported_presets/<name>.json`, with the `scenario` and
+  the `app`. Any other file is rejected. A file of `imported/` that holds one
+  variant and no steps reads as a preset.
+- An import never asks for a restart. The panel reads the stored files again and
+  a snack, inside the panel, tells the result. A green snack says `Flow
+  "<title>" added to Imported` or `Preset "<name>" added to Presets`, with the
+  action `Open`. `Open` leads to the map of the flow or to the Presets sheet. A
+  red snack says `Not added.` and the reason.
+- The app restarts only when the tester starts a flow, or applies a preset that
+  changes a restart key. A flow imported in this session starts without a
+  restart before it.
+
+The tabs Flows and Autorun show two chips under the search, `All` and
+`Imported (N)`. `N` counts the imported flows the tester can start. `All` adds
+the section `Imported` at the bottom of the list. `Imported` shows that section
+alone. An empty `Imported` says `No imported flows` and names the header icon.
+
+- On Flows, an imported flow the tester cannot start is a grey card with the
+  reason, `Recorded on <version> (<build>)` and a delete button. A build flow has
+  the name of the file, the build lacks a target or a mock key of the flow, or
+  the file does not read. The card has no start. Autorun leaves such a flow out.
+- The map of an imported flow has the subtitle `Imported · Recorded on ...` and
+  the button `Delete imported flow` under the start button.
+- The Presets sheet lists an imported preset with `Imported · Recorded on ...`
+  and a delete button. The tester applies it as any preset.
+- A delete takes the flow or the preset out of the lists at once and asks for no
+  restart. A delete of the flow of the running walk ends the walk.
+
+`AutomationPanelController` holds the imported files. It reads them when it
+starts and at `loadImported()`. `importedFlows` and `importedPresets` list them,
+`buildFlows` lists the flows of the catalogue outside the group `Imported`,
+`availableImportedFlows` lists the imported flows the tester can start, and
+`flows` joins both. `deleteImportedFlow(name)` and `deleteImportedPreset(name)`
+delete a file. A project that saves an imported file by itself calls
+`loadImported()` after it.
 
 `AutomationPanelDefinition` and `.standard` take two parameters: `targetIds` for
-the check and `appVersion` for the warning.
+the check and `appVersion`.
 
 - `targetIds` is the set of the ids of every automation target of the build.
   With `null`, the import checks no target.
 - `appVersion` is the version and the build number of the build, as
   `<version>+<build>`. The app reads both at runtime, for example from a
-  `packageInfo` value, and never writes a literal. With `null`, the sheet shows
-  no warning.
+  `packageInfo` value, and never writes a literal. The map of an imported flow
+  shows an orange line when the file names another version, or another build
+  when both sides have one.
 
 `AutomationFlowImport` does the work:
 
 - `importText(text, {required store, required catalogue, required sections,
   required Set<String>? targetIds})` checks the text and saves the file in
-  the state store, in `imported/`. A file holds exactly one flow. A flow of the
-  same name replaces the old one. It returns an `AutomationFlowImportResult`.
-  A rejected text saves no file and names an `AutomationFlowImportFailure`:
-  `notJson`, `otherVersion`, `flowCount` (no flow or more than one),
-  `invalidName`, `nameTaken`, `missingInBuild` or `brokenScenario`. The
-  `subject` of `missingInBuild` reads `targets <ids>; mock keys <keys>`, with a
-  key as `key` or `section.key`. A group with nothing missing is left out.
-  `AutomationPanelStrings.importMissingInBuild` shows it as "This build lacks:
+  the state store. A file holds exactly one flow. A file of the same name
+  replaces the old one, also a flow file by a preset and a preset by a flow
+  file. It returns an `AutomationFlowImportResult` with the
+  `kind` of the file, `AutomationFlowImportKind.flow` or `.preset`. A rejected
+  text saves no file and names an `AutomationFlowImportFailure`: `notJson`,
+  `otherVersion`, `flowCount` (no flow or more than one), `invalidName`,
+  `nameTaken` (a build flow has the name), `presetNameTaken` (a preset of the
+  tester has the name), `mixedVariants`, `missingInBuild` or `brokenScenario`.
+  The `subject` of `missingInBuild` reads `targets: <ids>; mock keys: <keys>`,
+  with a key as `key` or `section.key`. A group with nothing missing is left out.
+  `AutomationPanelStrings.importMissingInBuild` shows it as "This build lacks
   <subject>.".
 - `merge(catalogue, {required store, required sections, required targetIds})`
-  adds the imported flows to the catalogue in the group `Imported`. It also
-  adds the `dateFormats` and the `dateValueKeys` of the imported files. The
-  build wins over an imported flow of the same name and over an imported date
-  format of the same key. It leaves out a stored flow that fails the check
-  below, such as a flow whose target a new build removed. A `null` store
-  returns the catalogue. Call it after `AutomationCatalogueAsset.load`:
+  adds the `dateFormats` and the `dateValueKeys` of the imported files to the
+  catalogue. The player reads both from the catalogue of the definition, so pass
+  the result as its `catalogue`. The catalogue wins over an imported date format
+  of the same key. The result also holds the imported flows in the group
+  `Imported`; a flow of the build wins over an imported flow of the same name,
+  and a stored flow that fails the check below is left out, such as a flow
+  whose target a new build removed. A `null` store returns the catalogue. Call
+  it after `AutomationCatalogueAsset.load`:
   `AutomationFlowImport.merge(catalogue ?? const AutomationCatalogue(),
   store: mock.stateStore, sections: mock.sections, targetIds: targetIds)`.
+  The pages read the flows of the group `Imported` from the controller, not
+  from the catalogue.
 - `listStored(catalogue, {required store, required sections, required
-  Set<String>? targetIds})` gives a `List<AutomationStoredFlow>`, one for each
-  imported file. It has `name`, `isSkipped` (`merge` leaves the flow out of
-  `catalogue`), `app` (an `AutomationCatalogueApp`, `null` for a file without
-  `app`) and `isReadable` (`false` for a file that does not read). A `null` store returns an empty list. The sheet marks the
-  skipped flows.
+  Set<String>? targetIds})` gives an `AutomationStoredImports` with `flows` and
+  `presets`. An `AutomationStoredFlow` has `name`, `flow`, `app` (an
+  `AutomationCatalogueApp`, `null` for a file without `app`) and
+  `unavailableReason`. The reason is `null` when the tester can start the flow.
+  Otherwise it is an `AutomationFlowUnavailableReason` with a `kind`
+  (`nameTaken`, `missingInBuild` or `unreadable`) and the missing `targets` and
+  `keys`. An `AutomationStoredPreset` has `name`, `scenario`, `app` and
+  `isFlowFile`. A `null` store returns no file.
 
 The check reads the steps and the scenarios of all variants of the flow:
 
@@ -313,9 +350,8 @@ The check reads the steps and the scenarios of all variants of the flow:
   of `MockScenario`. A key that is neither is missing. A key inside a section is
   missing when the section drops it on read (`MockSection.droppedKeys`).
 
-The title of the group `Imported` and the title of the sheet come from
-`AutomationPanelStrings`. The
-package ships English only.
+The texts of the import come from `AutomationPanelStrings`. The package ships
+English only.
 
 A flow without steps applies its mock scenario and leaves the screen free. The
 tester presses Finish to write the report.

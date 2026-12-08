@@ -80,6 +80,17 @@ void main() {
     _importText_should_listMissingTargetsAndKeysTogether();
     _importText_should_acceptANullableSettingThatNoProfileWrites();
     _importText_should_rejectAValueKeyPastTheDotBoundary();
+    _importText_should_saveAFlowWithoutStepsAsAPreset();
+    _importText_should_rejectMixedVariants();
+    _importText_should_rejectAPresetNameOfATesterPreset();
+    _importText_should_rejectAPresetNameOfABuildFlow();
+    _importText_should_replaceTheImportedPresetOfTheSameName();
+    _importText_should_rejectAPresetWithAMissingKey();
+    _listStored_should_readAFileWithoutStepsOfImportedAsAPreset();
+    _listStored_should_giveTheReasonOfAnUnavailableFlow();
+    _importText_should_replaceAFileWithoutStepsOfTheName();
+    _importText_should_replaceAFlowByAPresetOfTheName();
+    _importText_should_replaceAPresetByAFlowOfTheName();
   });
 }
 
@@ -92,6 +103,22 @@ String _catalogueText(List<AutomationCatalogueFlow> flows, {int? version}) {
 }
 
 AutomationCatalogueFlow _flow(
+  String name, {
+  Map<String, Object?> scenario = const {},
+}) {
+  return AutomationCatalogueFlow(
+    name: name,
+    variants: [
+      AutomationCatalogueVariant(
+        name: 'main',
+        scenario: scenario,
+        steps: const [AutomationCatalogueStep(label: 'Open', action: 'tap')],
+      ),
+    ],
+  );
+}
+
+AutomationCatalogueFlow _presetFlow(
   String name, {
   Map<String, Object?> scenario = const {},
 }) {
@@ -452,8 +479,8 @@ Future<List<String>> _listSkipped(
   );
 
   return [
-    for (final flow in stored)
-      if (flow.isSkipped) flow.name,
+    for (final flow in stored.flows)
+      if (!flow.isAvailable) flow.name,
   ];
 }
 
@@ -474,7 +501,7 @@ void _importText_should_rejectAMissingTarget() {
     );
 
     expect(result.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(result.subject, 'targets login.button.gone, login.field.alsoGone');
+    expect(result.subject, 'targets: login.button.gone, login.field.alsoGone');
     expect(await _store.listImportedFlows(), isEmpty);
   });
 }
@@ -527,9 +554,9 @@ void _importText_should_rejectAMissingTargetInsideDescendant() {
     );
 
     expect(descendant.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(descendant.subject, 'targets login.button.gone');
+    expect(descendant.subject, 'targets: login.button.gone');
     expect(ancestor.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(ancestor.subject, 'targets login.field.gone');
+    expect(ancestor.subject, 'targets: login.field.gone');
   });
 }
 
@@ -573,7 +600,7 @@ void _importText_should_rejectAnUnknownSection() {
     );
 
     expect(result.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(result.subject, 'mock keys wallet, zeta');
+    expect(result.subject, 'mock keys: wallet, zeta');
     expect(await _store.listImportedFlows(), isEmpty);
   });
 }
@@ -612,7 +639,7 @@ void _importText_should_rejectAnUnknownSetting() {
     );
 
     expect(result.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(result.subject, 'mock keys items.gone');
+    expect(result.subject, 'mock keys: items.gone');
   });
 }
 
@@ -687,7 +714,7 @@ void _listStored_should_giveTheAppOfEachReadableFile() {
       targetIds: null,
     );
 
-    final apps = {for (final flow in stored) flow.name: flow.app};
+    final apps = {for (final flow in stored.flows) flow.name: flow.app};
 
     expect(apps.keys, unorderedEquals(['recorded', 'unknown', 'broken']));
     expect(apps['recorded']?.label, '0.5.49+254');
@@ -715,8 +742,8 @@ void _importText_should_listMissingTargetsAndKeysTogether() {
     expect(result.failure, AutomationFlowImportFailure.missingInBuild);
     expect(
       result.subject,
-      'targets login.button.gone, login.field.alsoGone; '
-      'mock keys items.gone, zeta',
+      'targets: login.button.gone, login.field.alsoGone; '
+      'mock keys: items.gone, zeta',
     );
   });
 }
@@ -751,8 +778,309 @@ void _importText_should_rejectAValueKeyPastTheDotBoundary() {
     );
 
     expect(sibling.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(sibling.subject, 'targets parcels.tile.parcelX');
+    expect(sibling.subject, 'targets: parcels.tile.parcelX');
     expect(other.failure, AutomationFlowImportFailure.missingInBuild);
-    expect(other.subject, 'targets parcels.tile.gone.1');
+    expect(other.subject, 'targets: parcels.tile.gone.1');
+  });
+}
+
+const _recordedApp = AutomationCatalogueApp(version: '0.5.49', build: '254');
+
+void _importText_should_saveAFlowWithoutStepsAsAPreset() {
+  test('importText should save a flow without steps as a preset', () async {
+    final text = jsonEncode(
+      AutomationCatalogue(
+        flows: [
+          _presetFlow(
+            'signedIn',
+            scenario: const {
+              'items': {'count': 3},
+            },
+          ),
+        ],
+        app: _recordedApp,
+      ).toJson(),
+    );
+
+    final result = await _import(text);
+
+    expect(result.isSaved, isTrue);
+    expect(result.kind, AutomationFlowImportKind.preset);
+    expect(result.name, 'signedIn');
+    expect(await _store.listImportedFlows(), isEmpty);
+    expect(await _store.listImportedPresets(), ['signedIn']);
+    expect(await _store.readImportedPreset('signedIn'), {
+      'app': {'version': '0.5.49', 'build': '254'},
+      'scenario': {
+        'items': {'count': 3},
+      },
+    });
+  });
+}
+
+void _importText_should_rejectMixedVariants() {
+  test('importText should reject mixed variants', () async {
+    final withSteps = _flow('a').variants.single;
+    final mixed = AutomationCatalogueFlow(
+      name: 'a',
+      variants: [
+        withSteps,
+        AutomationCatalogueVariant(name: 'bare'),
+      ],
+    );
+    final bare = AutomationCatalogueFlow(
+      name: 'b',
+      variants: [
+        AutomationCatalogueVariant(name: 'one'),
+        AutomationCatalogueVariant(name: 'two'),
+      ],
+    );
+
+    final mixedResult = await _import(_catalogueText([mixed]));
+    final bareResult = await _import(_catalogueText([bare]));
+
+    expect(mixedResult.failure, AutomationFlowImportFailure.mixedVariants);
+    expect(mixedResult.subject, 'a');
+    expect(bareResult.failure, AutomationFlowImportFailure.mixedVariants);
+    expect(await _store.listImportedFlows(), isEmpty);
+    expect(await _store.listImportedPresets(), isEmpty);
+  });
+}
+
+void _importText_should_rejectAPresetNameOfATesterPreset() {
+  test('importText should reject a preset name of a tester preset', () async {
+    await _store.savePreset('mine', const {});
+
+    final result = await _import(_catalogueText([_presetFlow('mine')]));
+
+    expect(result.failure, AutomationFlowImportFailure.presetNameTaken);
+    expect(result.subject, 'mine');
+    expect(await _store.listImportedPresets(), isEmpty);
+  });
+}
+
+void _importText_should_rejectAPresetNameOfABuildFlow() {
+  test('importText should reject a preset name of a build flow', () async {
+    final result = await _import(
+      _catalogueText([_presetFlow('login')]),
+      catalogue: sampleCatalogue,
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.nameTaken);
+    expect(await _store.listImportedPresets(), isEmpty);
+  });
+}
+
+void _importText_should_replaceTheImportedPresetOfTheSameName() {
+  test('importText should replace the imported preset of the name', () async {
+    await _import(
+      _catalogueText([
+        _presetFlow(
+          'p',
+          scenario: const {
+            'items': {'count': 1},
+          },
+        ),
+      ]),
+    );
+
+    final result = await _import(
+      _catalogueText([
+        _presetFlow(
+          'p',
+          scenario: const {
+            'items': {'count': 2},
+          },
+        ),
+      ]),
+    );
+    final stored = await _store.readImportedPreset('p');
+
+    expect(result.isSaved, isTrue);
+    expect(await _store.listImportedPresets(), ['p']);
+    expect(stored['scenario'], {
+      'items': {'count': 2},
+    });
+  });
+}
+
+void _importText_should_rejectAPresetWithAMissingKey() {
+  test('importText should reject a preset with a missing key', () async {
+    final result = await _import(
+      _catalogueText([
+        _presetFlow(
+          'p',
+          scenario: const {
+            'items': {'gone': true},
+          },
+        ),
+      ]),
+    );
+
+    expect(result.failure, AutomationFlowImportFailure.missingInBuild);
+    expect(result.subject, 'mock keys: items.gone');
+    expect(await _store.listImportedPresets(), isEmpty);
+  });
+}
+
+void _listStored_should_readAFileWithoutStepsOfImportedAsAPreset() {
+  test('listStored should read a file without steps as a preset', () async {
+    await _store.saveImportedFlow(
+      'legacy',
+      AutomationCatalogue(
+        flows: [
+          _presetFlow(
+            'legacy',
+            scenario: const {
+              'items': {'count': 4},
+            },
+          ),
+        ],
+        app: _recordedApp,
+      ).toJson(),
+    );
+    await _store.saveImportedPreset('own', {
+      'app': {'version': '1.0.0'},
+      'scenario': {
+        'items': {'count': 5},
+      },
+    });
+    await _store.saveImportedFlow(
+      'steps',
+      AutomationCatalogue(flows: [_flow('steps')]).toJson(),
+    );
+
+    final stored = await AutomationFlowImport.listStored(
+      const AutomationCatalogue(),
+      store: _store,
+      sections: _sections,
+      targetIds: null,
+    );
+
+    expect(stored.flows.map((flow) => flow.name), ['steps']);
+    expect(stored.presets.map((preset) => preset.name), ['legacy', 'own']);
+    expect(stored.presets.first.isFlowFile, isTrue);
+    expect(stored.presets.first.app?.label, '0.5.49+254');
+    expect(stored.presets.first.scenario, {
+      'items': {'count': 4},
+    });
+    expect(stored.presets.last.isFlowFile, isFalse);
+    expect(stored.presets.last.app?.version, '1.0.0');
+    expect(stored.presets.last.scenario, {
+      'items': {'count': 5},
+    });
+  });
+}
+
+void _listStored_should_giveTheReasonOfAnUnavailableFlow() {
+  test('listStored should give the reason of an unavailable flow', () async {
+    await _store.saveImportedFlow(
+      'taken',
+      AutomationCatalogue(flows: [_flow('taken')]).toJson(),
+    );
+    await _store.saveImportedFlow(
+      'targets',
+      AutomationCatalogue(
+        flows: [
+          _flowWithFinders('targets', [_byKey('login.button.gone')]),
+        ],
+      ).toJson(),
+    );
+    await _store.saveImportedFlow(
+      'keys',
+      AutomationCatalogue(
+        flows: [
+          _flow(
+            'keys',
+            scenario: const {
+              'items': {'gone': true},
+            },
+          ),
+        ],
+      ).toJson(),
+    );
+    await _store.saveImportedFlow('broken', const {'version': 1});
+    await _store.saveImportedFlow(
+      'fine',
+      AutomationCatalogue(flows: [_flow('fine')]).toJson(),
+    );
+
+    final stored = await AutomationFlowImport.listStored(
+      AutomationCatalogue(
+        flows: [
+          AutomationCatalogueFlow(
+            name: 'taken',
+            variants: [AutomationCatalogueVariant(name: 'build')],
+          ),
+        ],
+      ),
+      store: _store,
+      sections: _sections,
+      targetIds: _targetIds,
+    );
+
+    final reasons = {
+      for (final flow in stored.flows) flow.name: flow.unavailableReason,
+    };
+
+    expect(reasons['fine'], isNull);
+    expect(reasons['taken']?.kind, AutomationFlowUnavailableKind.nameTaken);
+    expect(
+      reasons['targets']?.kind,
+      AutomationFlowUnavailableKind.missingInBuild,
+    );
+    expect(reasons['targets']?.targets, ['login.button.gone']);
+    expect(reasons['targets']?.keys, isEmpty);
+    expect(reasons['keys']?.keys, ['items.gone']);
+    expect(reasons['keys']?.targets, isEmpty);
+    expect(reasons['broken']?.kind, AutomationFlowUnavailableKind.unreadable);
+    expect(
+      stored.flows.firstWhere((flow) => flow.name == 'broken').flow,
+      isNull,
+    );
+    expect(
+      stored.flows.firstWhere((flow) => flow.name == 'fine').isAvailable,
+      isTrue,
+    );
+  });
+}
+
+void _importText_should_replaceAFileWithoutStepsOfTheName() {
+  test('importText should replace a 0.18.0 file without steps of the '
+      'name', () async {
+    await _store.saveImportedFlow(
+      'p',
+      AutomationCatalogue(flows: [_presetFlow('p')]).toJson(),
+    );
+
+    final result = await _import(_catalogueText([_presetFlow('p')]));
+
+    expect(result.isSaved, isTrue);
+    expect(await _store.listImportedFlows(), isEmpty);
+    expect(await _store.listImportedPresets(), ['p']);
+  });
+}
+
+void _importText_should_replaceAFlowByAPresetOfTheName() {
+  test('importText should delete the flow file of a preset name', () async {
+    await _import(_catalogueText([_flow('a')]));
+
+    final result = await _import(_catalogueText([_presetFlow('a')]));
+
+    expect(result.kind, AutomationFlowImportKind.preset);
+    expect(await _store.listImportedFlows(), isEmpty);
+    expect(await _store.listImportedPresets(), ['a']);
+  });
+}
+
+void _importText_should_replaceAPresetByAFlowOfTheName() {
+  test('importText should delete the preset file of a flow name', () async {
+    await _import(_catalogueText([_presetFlow('a')]));
+
+    final result = await _import(_catalogueText([_flow('a')]));
+
+    expect(result.kind, AutomationFlowImportKind.flow);
+    expect(await _store.listImportedPresets(), isEmpty);
+    expect(await _store.listImportedFlows(), ['a']);
   });
 }

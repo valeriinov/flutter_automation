@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
 import 'package:flutter_automation_panel/flutter_automation_panel.dart';
@@ -249,12 +251,14 @@ class RecordingPlayer extends AutomationFlowPlayer {
 
 final class SamplePanel {
   final Directory directory;
+  final AutomationStateStore store;
   final AutomationMock mock;
   final AutomationPanelController controller;
   final ValueNotifier<bool> isRestartRequired;
 
   const SamplePanel({
     required this.directory,
+    required this.store,
     required this.mock,
     required this.controller,
     required this.isRestartRequired,
@@ -280,17 +284,19 @@ final class SamplePanel {
     Future<String?> Function(BuildContext context)? onPickFile,
     AutomationPanelStrings strings = sampleStrings,
     bool hasStateStore = true,
+    bool isImportedLoaded = true,
     String? appVersion,
     Set<String>? targetIds,
   }) async {
     final directory =
         restartOf?.directory ?? Directory.systemTemp.createTempSync('sample');
     final isRestartRequired = ValueNotifier(false);
+    final store = AutomationStateStore(directory.path);
 
     final mock = await AutomationMock.init(
       isEnabled: true,
       scenarioDirectory: directory.path,
-      stateStore: hasStateStore ? AutomationStateStore(directory.path) : null,
+      stateStore: hasStateStore ? store : null,
       sections: [authSection, itemsSection],
     );
 
@@ -333,13 +339,28 @@ final class SamplePanel {
         ),
       ],
     );
+    final controller = AutomationPanelController(definition, player: player);
+
+    if (isImportedLoaded) {
+      await controller.loadImported();
+    }
 
     return SamplePanel(
       directory: directory,
+      store: store,
       mock: mock,
-      controller: AutomationPanelController(definition, player: player),
+      controller: controller,
       isRestartRequired: isRestartRequired,
     );
+  }
+
+  /// Reads the imported files of the store again, on the real clock.
+  static Future<void> reloadImported(
+    WidgetTester tester,
+    SamplePanel sample,
+  ) async {
+    await tester.runAsync(sample.controller.loadImported);
+    await tester.pump();
   }
 
   void dispose() {
@@ -448,5 +469,78 @@ Widget panelHost(SamplePanel sample, Widget child) {
   return Theme(
     data: sampleTheme.toThemeData(),
     child: AutomationPanelScope(controller: sample.controller, child: child),
+  );
+}
+
+/// Waits on the real clock until [until] shows, then settles the frames. The
+/// panel reads and writes real files, and the time of that depends on the
+/// load of the machine.
+Future<void> settleUntil(WidgetTester tester, Finder until) async {
+  for (int round = 0; round < 500 && !tester.any(until); round += 1) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+
+  await tester.pumpAndSettle();
+}
+
+/// Waits on the real clock while [shown] still shows, then settles the
+/// frames.
+Future<void> settleWhile(WidgetTester tester, Finder shown) async {
+  for (int round = 0; round < 500 && tester.any(shown); round += 1) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+  }
+
+  await tester.pumpAndSettle();
+}
+
+/// Makes the clipboard of the test hold [text] until the test ends.
+void mockClipboard(WidgetTester tester, String text) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async => call.method == 'Clipboard.getData' ? {'text': text} : null,
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+}
+
+/// The text of a flow file whose [variants] have [steps] steps each, or of a
+/// preset file when [steps] is empty.
+String flowFileText(
+  String name, {
+  Map<String, Object?> scenario = const {},
+  List<AutomationCatalogueStep> steps = const [
+    AutomationCatalogueStep(label: 'Open', action: 'tap'),
+  ],
+  Map<String, String>? title,
+  AutomationCatalogueApp? app,
+}) {
+  return jsonEncode(
+    AutomationCatalogue(
+      flows: [
+        AutomationCatalogueFlow(
+          name: name,
+          title: title,
+          variants: [
+            AutomationCatalogueVariant(
+              name: 'main',
+              title: const {'en': 'Sign-in screen opens'},
+              scenario: scenario,
+              steps: steps,
+            ),
+          ],
+        ),
+      ],
+      app: app,
+    ).toJson(),
   );
 }

@@ -8,8 +8,11 @@ import 'package:flutter_automation_panel/src/blocks/automation_panel_radio_tile.
 import 'package:flutter_automation_panel/src/blocks/automation_request_row.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_restart_note.dart';
 import 'package:flutter_automation_panel/src/pages/automation_catalogue_text.dart';
+import 'package:flutter_automation_panel/src/panel/automation_flow_import.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_controller.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_scope.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_flow.dart';
+import 'package:flutter_automation_panel/src/sheets/automation_confirm_sheet.dart';
 import 'package:flutter_automation_panel/src/sheets/automation_response_sheet.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_theme.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart';
@@ -23,6 +26,10 @@ import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart
 /// A start saves the scenario and the walk, asks the project to restart the
 /// app and starts nothing. The walk begins when the tester opens the app
 /// again. The tester picks the other branches at the fork, during the walk.
+///
+/// The map of an imported flow, one in the `Imported` group, adds
+/// `Imported · Recorded on ...` to the subtitle. It adds a delete button under
+/// the start button.
 class AutomationFlowMapPage extends StatefulWidget {
   /// The flow to show.
   final AutomationCatalogueFlow flow;
@@ -35,6 +42,8 @@ class AutomationFlowMapPage extends StatefulWidget {
 
 class _AutomationFlowMapPageState extends State<AutomationFlowMapPage> {
   String? _variantName;
+
+  bool get _isImported => widget.flow.group == AutomationFlowImport.groupName;
 
   bool get _hasOutcomeStep {
     return widget.flow.fork == null && widget.flow.variants.length > 1;
@@ -81,7 +90,8 @@ class _AutomationFlowMapPageState extends State<AutomationFlowMapPage> {
         widget.flow.name,
         strings.languageCode,
       ),
-      subtitle: _describe(variant),
+      subtitle: _describe(controller, variant),
+      warning: _warnAboutApp(controller),
       onBack: () => Navigator.of(context).pop(),
       onClose: controller.closePanel,
       footer: variant == null
@@ -89,6 +99,7 @@ class _AutomationFlowMapPageState extends State<AutomationFlowMapPage> {
           : _Footer(
               variant: variant,
               onStart: () => _start(controller, variant),
+              onDelete: _isImported ? () => _delete(context, controller) : null,
             ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -143,7 +154,10 @@ class _AutomationFlowMapPageState extends State<AutomationFlowMapPage> {
     ];
   }
 
-  String _describe(AutomationCatalogueVariant? variant) {
+  String _describe(
+    AutomationPanelController controller,
+    AutomationCatalogueVariant? variant,
+  ) {
     final strings = AutomationPanelStrings.of(context);
     final entry = AutomationCatalogueText.read(
       variant?.entry,
@@ -151,11 +165,77 @@ class _AutomationFlowMapPageState extends State<AutomationFlowMapPage> {
       strings.languageCode,
     );
     final parts = [
+      if (_isImported) _describeImported(controller),
       if (entry.isNotEmpty) strings.startOf(entry),
       if (widget.flow.fork != null) strings.oneFork,
     ];
 
     return parts.join(' · ');
+  }
+
+  String _describeImported(AutomationPanelController controller) {
+    final strings = AutomationPanelStrings.of(context);
+    final stored = _findStored(controller);
+
+    return strings.importedDetail(strings.importedRecordedOnLine(stored?.app));
+  }
+
+  AutomationStoredFlow? _findStored(AutomationPanelController controller) {
+    return controller.importedFlows.firstWhereOrNull(
+      (stored) => stored.name == widget.flow.name,
+    );
+  }
+
+  String? _warnAboutApp(AutomationPanelController controller) {
+    final appVersion = controller.definition.appVersion;
+    final recorded = _findStored(controller)?.app;
+
+    if (!_isImported || appVersion == null || recorded == null) {
+      return null;
+    }
+
+    final current = AutomationCatalogueApp.fromPubspecVersion(appVersion);
+
+    if (_isSameBuild(recorded, current)) {
+      return null;
+    }
+
+    return AutomationPanelStrings.of(
+      context,
+    ).importedFlowOtherBuild(current.version, current.build);
+  }
+
+  bool _isSameBuild(
+    AutomationCatalogueApp recorded,
+    AutomationCatalogueApp current,
+  ) {
+    return recorded.version == current.version &&
+        _isSameBuildNumber(recorded, current);
+  }
+
+  bool _isSameBuildNumber(
+    AutomationCatalogueApp recorded,
+    AutomationCatalogueApp current,
+  ) {
+    return recorded.build == null ||
+        current.build == null ||
+        recorded.build == current.build;
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    AutomationPanelController controller,
+  ) {
+    return showAutomationDeleteImportedFlowSheet(
+      context: context,
+      controller: controller,
+      name: widget.flow.name,
+      onDeleted: () {
+        if (mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+    );
   }
 
   void _select(AutomationCatalogueVariant variant) {
@@ -320,13 +400,19 @@ class _ForkHint extends StatelessWidget {
 class _Footer extends StatelessWidget {
   final AutomationCatalogueVariant variant;
   final VoidCallback onStart;
+  final VoidCallback? onDelete;
 
-  const _Footer({required this.variant, required this.onStart});
+  const _Footer({
+    required this.variant,
+    required this.onStart,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
     final strings = AutomationPanelStrings.of(context);
     final theme = AutomationPanelTheme.of(context);
+    final onDelete = this.onDelete;
     final title = AutomationCatalogueText.read(
       variant.title,
       variant.name,
@@ -358,6 +444,13 @@ class _Footer extends StatelessWidget {
           kind: AutomationPanelButtonKind.primary,
           onPressed: onStart,
         ),
+        if (onDelete != null)
+          AutomationPanelButton(
+            label: strings.deleteImportedFlow,
+            kind: AutomationPanelButtonKind.danger,
+            leadingIcon: Icons.delete_outline,
+            onPressed: onDelete,
+          ),
       ],
     );
   }

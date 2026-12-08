@@ -26,8 +26,9 @@ void main() {
     _automationRestartOverlay_should_showTheTextsOfItsStrings();
     _automationMockModeTile_should_showTheTextsOfItsStrings();
     _automationConfirmSheet_should_takeTheStringsOfThePanel();
-    _automationImportedFlowsSheet_should_takeTheStringsOfThePanel();
-    _automationFlowsPage_should_titleTheImportedGroupWithTheStrings();
+    _automationImportMenu_should_takeTheStringsOfThePanel();
+    _automationFlowsPage_should_titleTheImportedSectionWithTheStrings();
+    _automationFlowsPage_should_takeTheFilterAndEmptyStringsOfThePanel();
     _showAutomationRestartSheet_should_takeTheStringsOfThePanel();
     _automationFlowPlayer_should_wordTheFailureWithTheStrings();
   });
@@ -193,49 +194,83 @@ void _automationMockModeTile_should_showTheTextsOfItsStrings() {
   });
 }
 
-void _automationImportedFlowsSheet_should_takeTheStringsOfThePanel() {
-  testWidgets(
-    'AutomationImportedFlowsSheet should take the strings of the panel',
-    (tester) async {
-      await _pumpPage(tester, const AutomationPanel());
-      await tester.tap(find.text(_strings.importFlows));
-      await tester.pumpAndSettle();
+void _automationImportMenu_should_takeTheStringsOfThePanel() {
+  testWidgets('AutomationImportMenu should take the strings of the panel', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      const AutomationPanel(),
+      onPickFile: (_) async => null,
+    );
+    await tester.tap(find.byTooltip(_strings.importTooltip));
+    await tester.pumpAndSettle();
 
-      expect(find.text(_strings.pasteFlow), findsOneWidget);
-      expect(find.text(sampleStrings.pasteFlow), findsNothing);
-    },
-  );
+    expect(find.byTooltip(sampleStrings.importTooltip), findsNothing);
+    expect(find.text(_strings.pasteFlow), findsOneWidget);
+    expect(find.text(_strings.chooseFile), findsOneWidget);
+    expect(find.text(sampleStrings.pasteFlow), findsNothing);
+  });
 }
 
-void _automationFlowsPage_should_titleTheImportedGroupWithTheStrings() {
+void _automationFlowsPage_should_titleTheImportedSectionWithTheStrings() {
   testWidgets(
-    'AutomationFlowsPage should title the imported group with the strings',
+    'AutomationFlowsPage should title the imported section with the strings',
     (tester) async {
-      await _pumpPage(
-        tester,
-        const AutomationPanel(),
-        catalogue: AutomationCatalogue(
-          groups: const [
-            AutomationCatalogueGroup(
-              name: AutomationFlowImport.groupName,
-              title: {'en': 'Imported'},
-            ),
-          ],
-          flows: [
-            AutomationCatalogueFlow(
-              name: 'exportedLogin',
-              group: AutomationFlowImport.groupName,
-              variants: [AutomationCatalogueVariant(name: 'main')],
-            ),
-          ],
+      final sample = await _pumpPage(tester, const AutomationPanel());
+
+      await tester.runAsync(
+        () => sample.store.saveImportedFlow(
+          'exportedLogin',
+          AutomationCatalogue(
+            flows: [
+              AutomationCatalogueFlow(
+                name: 'exportedLogin',
+                variants: [
+                  AutomationCatalogueVariant(
+                    name: 'main',
+                    steps: const [
+                      AutomationCatalogueStep(label: 'Open', action: 'tap'),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ).toJson(),
         ),
       );
+      await SamplePanel.reloadImported(tester, sample);
+      await tester.pumpAndSettle();
 
       expect(
         find.text(_strings.importedFlowsGroup.toUpperCase()),
         findsOneWidget,
       );
       expect(find.text('IMPORTED'), findsNothing);
+    },
+  );
+}
+
+void _automationFlowsPage_should_takeTheFilterAndEmptyStringsOfThePanel() {
+  testWidgets(
+    'AutomationFlowsPage should take the filter and empty strings of the '
+    'panel',
+    (tester) async {
+      await _pumpPage(tester, const AutomationPanel());
+      await tester.pumpAndSettle();
+
+      expect(find.text(_strings.allFilter), findsOneWidget);
+      expect(find.text(_strings.importedFilter(0)), findsOneWidget);
+
+      await tester.tap(find.text(_strings.importedFilter(0)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(_strings.noImportedFlows), findsOneWidget);
+      expect(
+        find.textContaining(_strings.noImportedFlowsHintBefore.trim()),
+        findsOneWidget,
+      );
+      expect(find.text(sampleStrings.noImportedFlows), findsNothing);
     },
   );
 }
@@ -324,6 +359,7 @@ Future<SamplePanel> _pumpPage(
   Widget page, {
   MockScenario scenario = const MockScenario([]),
   AutomationCatalogue? catalogue,
+  Future<String?> Function(BuildContext context)? onPickFile,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = const Size(780, 1688);
@@ -335,6 +371,7 @@ Future<SamplePanel> _pumpPage(
     scenario: scenario,
     strings: _strings,
     catalogue: catalogue,
+    onPickFile: onPickFile,
   );
 
   await tester.pumpWidget(
@@ -387,33 +424,38 @@ class _UkrainianStrings extends AutomationPanelStrings {
   String changeCount(int count) => '$count зміни';
 
   @override
-  String get importFlows => 'Імпорт';
+  String get importTooltip => 'Імпорт потоку або пресета';
 
   @override
-  String get importedFlows => 'Імпортовані флоу';
+  String get allFilter => 'Усі';
+
+  @override
+  String importedFilter(int count) => 'Імпортовані ($count)';
 
   @override
   String get importedFlowsGroup => 'Імпортовані';
 
   @override
-  String get pasteFlow => 'Вставити';
+  String get pasteFlow => 'Вставити текст';
 
   @override
   String get chooseFile => 'Обрати файл';
 
   @override
-  String get noImportedFlows => 'Імпортованих потоків ще немає';
+  String get noImportedFlows => 'Імпортованих потоків немає';
+
+  @override
+  String get noImportedFlowsHintBefore =>
+      'Імпортуйте потік із файлу або тексту через ';
+
+  @override
+  String get noImportedFlowsHintAfter => ' у шапці.';
 
   @override
   String get deleteImportedFlow => 'Видалити імпортований потік';
 
   @override
-  String get deleteImportedFlowMessage =>
-      'Потік зникне з панелі після перезапуску. Повернути його не можна.';
-
-  @override
-  String get importedFlowSkipped =>
-      'Сховано: збірка має потік із цим іменем, або файл не читається';
+  String get deleteImportedFlowMessage => 'Повернути потік не можна.';
 
   @override
   String get importNotJson => 'Текст не є об’єктом JSON.';

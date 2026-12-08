@@ -2,6 +2,8 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_automation_mock/flutter_automation_mock.dart';
 import 'package:flutter_automation_mock/mock_catalogue.dart';
+import 'package:flutter_automation_panel/src/blocks/automation_empty_imported.dart';
+import 'package:flutter_automation_panel/src/blocks/automation_import_filter.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_button.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_label.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_radio_tile.dart';
@@ -21,6 +23,11 @@ import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart
 /// shows and starts an autorun. A search over flows and outcomes narrows the
 /// flows; the selected flow is one of those the search leaves.
 ///
+/// When the mock has a state store, the chips All and Imported stand under the
+/// search. All lists the flows of the build and, under their own label, the
+/// imported flows the tester can start. Imported lists those alone. An
+/// imported flow the tester cannot start does not show here.
+///
 /// The start saves the scenario and the walk, asks the project to restart the
 /// app and starts nothing. The autorun begins when the tester opens the app
 /// again.
@@ -35,6 +42,7 @@ class _AutomationAutorunPageState extends State<AutomationAutorunPage> {
   String? _flowName;
   String? _variantName;
   String _query = '';
+  bool _isImportedOnly = false;
   bool _shouldShowTouches = true;
   bool _shouldSignalEnd = true;
 
@@ -42,10 +50,15 @@ class _AutomationAutorunPageState extends State<AutomationAutorunPage> {
   Widget build(BuildContext context) {
     final strings = AutomationPanelStrings.of(context);
     final controller = AutomationPanelScope.of(context);
-    final flows = controller.definition.catalogue.flows
-        .where(_matchesQuery)
-        .toList();
-    final flow = _selectFlow(flows);
+    final hasStore = controller.mock.stateStore != null;
+    final isImportedOnly = hasStore && _isImportedOnly;
+    final buildFlows = isImportedOnly
+        ? const <AutomationCatalogueFlow>[]
+        : controller.buildFlows.where(_matchesQuery).toList();
+    final importedFlows = hasStore
+        ? controller.availableImportedFlows.where(_matchesQuery).toList()
+        : const <AutomationCatalogueFlow>[];
+    final flow = _selectFlow([...buildFlows, ...importedFlows]);
     final variant = _selectVariant(flow);
 
     return Column(
@@ -58,24 +71,40 @@ class _AutomationAutorunPageState extends State<AutomationAutorunPage> {
                 hint: strings.autorunSearchHint,
                 onChanged: (value) => setState(() => _query = value),
               ),
+              if (hasStore) ...[
+                const SizedBox(height: AutomationPanelTheme.gapMedium),
+                AutomationImportFilter(
+                  isImportedOnly: isImportedOnly,
+                  importedCount: controller.availableImportedFlows.length,
+                  onChanged: (value) {
+                    setState(() => _isImportedOnly = value);
+                  },
+                ),
+              ],
               const SizedBox(height: AutomationPanelTheme.gapMedium),
-              AutomationPanelLabel(text: strings.flow),
-              const SizedBox(height: AutomationPanelTheme.gapSmall),
-              for (final candidate in flows)
-                Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AutomationPanelTheme.gapSmall,
-                  ),
-                  child: AutomationPanelRadioTile(
-                    title: AutomationCatalogueText.read(
-                      candidate.title,
-                      candidate.name,
-                      strings.languageCode,
-                    ),
-                    isSelected: candidate.name == flow?.name,
+              if (isImportedOnly && controller.availableImportedFlows.isEmpty)
+                const AutomationEmptyImported()
+              else ...[
+                AutomationPanelLabel(text: strings.flow),
+                const SizedBox(height: AutomationPanelTheme.gapSmall),
+                for (final candidate in buildFlows)
+                  _FlowTile(
+                    candidate: candidate,
+                    selected: flow,
                     onPressed: () => _selectFlowByName(candidate.name),
                   ),
-                ),
+                if (importedFlows.isNotEmpty && !isImportedOnly) ...[
+                  const SizedBox(height: AutomationPanelTheme.gapMedium),
+                  AutomationPanelLabel(text: strings.importedFlowsGroup),
+                  const SizedBox(height: AutomationPanelTheme.gapSmall),
+                ],
+                for (final candidate in importedFlows)
+                  _FlowTile(
+                    candidate: candidate,
+                    selected: flow,
+                    onPressed: () => _selectFlowByName(candidate.name),
+                  ),
+              ],
               if (flow != null) ...[
                 const SizedBox(height: AutomationPanelTheme.gapMedium),
                 AutomationPanelLabel(text: strings.outcome),
@@ -178,6 +207,36 @@ class _AutomationAutorunPageState extends State<AutomationAutorunPage> {
       mode: AutomationWalkMode.autorun,
       shouldShowTouches: _shouldShowTouches,
       shouldSignalEnd: _shouldSignalEnd,
+    );
+  }
+}
+
+class _FlowTile extends StatelessWidget {
+  final AutomationCatalogueFlow candidate;
+  final AutomationCatalogueFlow? selected;
+  final VoidCallback onPressed;
+
+  const _FlowTile({
+    required this.candidate,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AutomationPanelStrings.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AutomationPanelTheme.gapSmall),
+      child: AutomationPanelRadioTile(
+        title: AutomationCatalogueText.read(
+          candidate.title,
+          candidate.name,
+          strings.languageCode,
+        ),
+        isSelected: candidate.name == selected?.name,
+        onPressed: onPressed,
+      ),
     );
   }
 }

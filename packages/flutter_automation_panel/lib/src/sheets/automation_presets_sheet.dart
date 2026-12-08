@@ -4,6 +4,7 @@ import 'package:flutter_automation_panel/src/blocks/automation_panel_button.dart
 import 'package:flutter_automation_panel/src/blocks/automation_panel_name_row.dart';
 import 'package:flutter_automation_panel/src/blocks/automation_panel_sheet.dart';
 import 'package:flutter_automation_panel/src/panel/automation_panel_controller.dart';
+import 'package:flutter_automation_panel/src/panel/automation_stored_preset.dart';
 import 'package:flutter_automation_panel/src/sheets/automation_confirm_sheet.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_theme.dart';
 import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart';
@@ -12,6 +13,10 @@ import 'package:flutter_automation_panel/src/theme/automation_panel_strings.dart
 ///
 /// The sheet of the saved presets: the tester saves the current scenario under
 /// a name, applies a saved one or deletes it.
+///
+/// The imported presets follow the saved ones. Under the name each one shows
+/// `Imported · Recorded on ...`. The tester applies and deletes it as a saved
+/// preset.
 class AutomationPresetsSheet extends StatefulWidget {
   /// The controller whose scenario the presets hold.
   final AutomationPanelController controller;
@@ -48,41 +53,56 @@ class _AutomationPresetsSheetState extends State<AutomationPresetsSheet> {
     final strings = AutomationPanelStrings.of(context);
     final theme = AutomationPanelTheme.of(context);
 
-    return AutomationPanelSheet(
-      title: strings.presets,
-      onClose: widget.onClose,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AutomationPanelTheme.gapSmall,
-        children: [
-          SizedBox(
-            height: AutomationPanelTheme.buttonHeight,
-            child: TextField(
-              controller: _nameController,
-              style: theme.textStyle(size: 15),
-              decoration: InputDecoration(hintText: strings.presetName),
-              onChanged: (_) => setState(() => _isNameRejected = false),
-            ),
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        return AutomationPanelSheet(
+          title: strings.presets,
+          onClose: widget.onClose,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AutomationPanelTheme.gapSmall,
+            children: [
+              SizedBox(
+                height: AutomationPanelTheme.buttonHeight,
+                child: TextField(
+                  controller: _nameController,
+                  style: theme.textStyle(size: 15),
+                  decoration: InputDecoration(hintText: strings.presetName),
+                  onChanged: (_) => setState(() => _isNameRejected = false),
+                ),
+              ),
+              if (_isNameRejected)
+                Text(
+                  strings.presetNameRule,
+                  style: theme.textStyle(size: 13, color: theme.danger),
+                ),
+              AutomationPanelButton(
+                label: strings.saveCurrentState,
+                kind: AutomationPanelButtonKind.primary,
+                onPressed: _save,
+              ),
+              for (final name in _names)
+                AutomationPanelNameRow(
+                  name: name,
+                  deleteTooltip: strings.deletePreset,
+                  onPressed: () => _confirmApply(name),
+                  onDelete: () => _confirmDelete(name),
+                ),
+              for (final preset in widget.controller.importedPresets)
+                AutomationPanelNameRow(
+                  name: preset.name,
+                  deleteTooltip: strings.deletePreset,
+                  detail: strings.importedDetail(
+                    strings.importedRecordedOnLine(preset.app),
+                  ),
+                  onPressed: () => _confirmApplyImported(preset),
+                  onDelete: () => _confirmDeleteImported(preset),
+                ),
+            ],
           ),
-          if (_isNameRejected)
-            Text(
-              strings.presetNameRule,
-              style: theme.textStyle(size: 13, color: theme.danger),
-            ),
-          AutomationPanelButton(
-            label: strings.saveCurrentState,
-            kind: AutomationPanelButtonKind.primary,
-            onPressed: _save,
-          ),
-          for (final name in _names)
-            AutomationPanelNameRow(
-              name: name,
-              deleteTooltip: strings.deletePreset,
-              onPressed: () => _confirmApply(name),
-              onDelete: () => _confirmDelete(name),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -120,7 +140,19 @@ class _AutomationPresetsSheetState extends State<AutomationPresetsSheet> {
 
   Future<void> _confirmApply(String name) async {
     final preset = await _store?.readPreset(name) ?? const {};
-    final scenario = MockScenario.fromJson(preset);
+
+    return _confirmApplyScenario(name, preset);
+  }
+
+  Future<void> _confirmApplyImported(AutomationStoredPreset preset) {
+    return _confirmApplyScenario(preset.name, preset.scenario);
+  }
+
+  Future<void> _confirmApplyScenario(
+    String name,
+    Map<String, Object?> json,
+  ) async {
+    final scenario = MockScenario.fromJson(json);
     final isChanged = widget.controller.isChanged;
     final restarts = widget.controller.needsRestartFor(scenario);
 
@@ -167,5 +199,18 @@ class _AutomationPresetsSheetState extends State<AutomationPresetsSheet> {
   Future<void> _delete(String name) async {
     await _store?.deletePreset(name);
     await _reload();
+  }
+
+  Future<void> _confirmDeleteImported(AutomationStoredPreset preset) {
+    final strings = AutomationPanelStrings.of(context);
+
+    return showAutomationConfirmSheet(
+      context: context,
+      title: strings.deletePresetQuestion(preset.name),
+      message: strings.deletePresetMessage,
+      confirmLabel: strings.delete,
+      onConfirmPressed: () =>
+          widget.controller.deleteImportedPreset(preset.name),
+    );
   }
 }
