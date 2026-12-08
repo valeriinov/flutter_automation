@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1
+
+- Fix: the import snack with the Open action hides after its duration, so it does not cover the buttons under it.
+
 ## 0.19.0
 
 - Breaking: `AutomationImportedFlowsSheet`, its export, the button `Import` of

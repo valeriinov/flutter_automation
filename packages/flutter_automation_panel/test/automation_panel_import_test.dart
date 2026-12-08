@@ -17,6 +17,7 @@ void main() {
     _automationPanel_should_hideTheImportIconWithoutAStateStore();
     _automationPanel_should_importAFlowWithoutARestartAndTellItInAGreenSnack();
     _automationPanel_should_openTheMapOfTheImportedFlowFromTheSnack();
+    _automationPanel_should_hideTheSnackWithTheOpenActionAfterItsDuration();
     _automationPanel_should_importAPresetAndOpenThePresetsSheet();
     _automationPanel_should_endTheWalkOfAFlowThatAPresetReplaces();
     _automationPanel_should_tellARejectionInARedSnack();
@@ -133,6 +134,28 @@ _automationPanel_should_importAFlowWithoutARestartAndTellItInAGreenSnack() {
     expect(sample.controller.importedFlows.single.name, 'exportedLogin');
     expect(find.text(sampleStrings.importedFilter(1)), findsOneWidget);
     expect(find.text('Open sign-in'), findsOneWidget);
+  });
+}
+
+void _automationPanel_should_hideTheSnackWithTheOpenActionAfterItsDuration() {
+  testWidgets('AutomationPanel should hide the snack with the Open action '
+      'after its duration', (tester) async {
+    await _pumpPanel(
+      tester,
+      clipboard: flowFileText('exportedLogin', title: {'en': 'Open sign-in'}),
+    );
+
+    final added = sampleStrings.importedFlowAdded('Open sign-in');
+
+    await _pasteViaMenu(tester, find.text(added));
+
+    expect(find.text(sampleStrings.openImported), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text(sampleStrings.openImported), findsNothing);
   });
 }
 
