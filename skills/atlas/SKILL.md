@@ -155,7 +155,9 @@ the parts of each edition in `flutter_automation: atlas: editions:` of
   request and no scenario.
 
 A part that the edition lacks is missing from the page data and from the search.
-To add a part to Lite, add its name to the list and render again.
+To add a part to Lite, add its name to the list and render again. To add one
+table to Lite, add its id under `tables:` of the edition. A column bound to a
+part with `AtlasTableColumn.part` shows only in an edition that has the part.
 
 ## 6. Bundle the page
 

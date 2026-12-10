@@ -60,7 +60,7 @@ the driver, so `--locale` works on an app without a mock.
 | Package | Purpose |
 | --- | --- |
 | [`flutter_automation`](packages/flutter_automation) | Target markup, command registry, build switches. |
-| [`flutter_automation_atlas`](packages/flutter_automation_atlas) | `runAtlas`: the atlas of the flows, with a snapshot, a screenshot and a journal per stage, and the page in two editions (Full and Lite). A project describes itself in one `AtlasProject`. |
+| [`flutter_automation_atlas`](packages/flutter_automation_atlas) | `runAtlas`: the atlas of the flows, with a snapshot, a screenshot and a journal per stage, and the page in two editions (Full and Lite), where Lite may show single tables by the `tables:` list of its edition. A project describes itself in one `AtlasProject`. |
 | [`flutter_automation_driver`](packages/flutter_automation_driver) | Driver extension for the app and the finders the host uses. |
 | [`flutter_automation_mock`](packages/flutter_automation_mock) | Scenario, `MockSection`, `AutomationMock`, `AutomationStateStore`, `MockScenarioBackend`, transport, journal and the catalogue model. HTTP-client free. |
 | [`flutter_automation_mock_dio`](packages/flutter_automation_mock_dio) | `MockDioHttpClientAdapter` that answers Dio requests from the mock. |
@@ -77,29 +77,29 @@ dependencies:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation
-      ref: 0.19.1
+      ref: 0.20.0
   flutter_automation_driver:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_driver
-      ref: 0.19.1
+      ref: 0.20.0
   flutter_automation_mock:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_mock
-      ref: 0.19.1
+      ref: 0.20.0
   # Only for an app that uses Dio.
   flutter_automation_mock_dio:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_mock_dio
-      ref: 0.19.1
+      ref: 0.20.0
   # Only with the mock, for the QA panel.
   flutter_automation_panel:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_panel
-      ref: 0.19.1
+      ref: 0.20.0
 
 dev_dependencies:
   # Only for the atlas of the flows.
@@ -107,12 +107,12 @@ dev_dependencies:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_atlas
-      ref: 0.19.1
+      ref: 0.20.0
   flutter_automation_runner:
     git:
       url: https://github.com/valeriinov/flutter_automation.git
       path: packages/flutter_automation_runner
-      ref: 0.19.1
+      ref: 0.20.0
 ```
 
 Skip `flutter_automation_mock`, `flutter_automation_mock_dio` and

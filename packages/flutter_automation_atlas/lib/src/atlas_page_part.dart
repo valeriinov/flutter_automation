@@ -50,8 +50,8 @@ enum AtlasPagePart {
 /// The `full` edition holds every [AtlasPagePart]. The `lite` edition holds
 /// [AtlasPagePart.flowStages] and [AtlasPagePart.screenDescriptions]. The
 /// `flutter_automation: atlas: editions:` section of the `pubspec.yaml` of a
-/// project replaces either list, adds others, and gives an edition its title
-/// and its icon.
+/// project replaces either list, adds others, lists single tables, and gives
+/// an edition its title and its icon.
 final class AtlasEdition {
   /// The name of the edition that holds every part.
   static const fullName = 'full';
@@ -65,6 +65,10 @@ final class AtlasEdition {
   /// The parts the page of the edition shows.
   final Set<AtlasPagePart> parts;
 
+  /// The ids of the tables the page shows although the edition lacks
+  /// [AtlasPagePart.tables]. Empty by default.
+  final Set<String> tableIds;
+
   /// The title of the page, by page language (`en`, `uk`). The page shows
   /// its own title in a language the map lacks. Empty by default.
   final Map<String, String> title;
@@ -74,16 +78,19 @@ final class AtlasEdition {
   /// the path is `null`, the default.
   final String? iconPath;
 
-  /// Creates the edition [name] with [parts], [title] and [iconPath].
+  /// Creates the edition [name] with [parts], [tableIds], [title] and
+  /// [iconPath].
   ///
   /// Throws an [AtlasException] when [parts] lacks
   /// [AtlasPagePart.flowStages].
   AtlasEdition(
     this.name,
     Set<AtlasPagePart> parts, {
+    Set<String> tableIds = const {},
     Map<String, String> title = const {},
     this.iconPath,
   }) : parts = Set.unmodifiable(parts),
+       tableIds = Set.unmodifiable(tableIds),
        title = Map.unmodifiable(title) {
     if (!parts.contains(AtlasPagePart.flowStages)) {
       throw AtlasException(

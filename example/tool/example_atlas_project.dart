@@ -131,11 +131,19 @@ final class ExampleAtlasProject extends AtlasProject {
       title: const {'en': 'Answer statuses', 'uk': 'Статуси відповідей'},
       columns: const [
         AtlasTableColumn(key: 'code', title: {'en': 'Code', 'uk': 'Код'}),
+        AtlasTableColumn(key: 'kind', title: {'en': 'Kind', 'uk': 'Тип'}),
+        AtlasTableColumn(
+          key: 'note',
+          title: {'en': 'Note', 'uk': 'Примітка'},
+          part: AtlasPagePart.tables,
+        ),
       ],
       rows: [
         for (final status in statuses)
           {
             'code': status,
+            'kind': _readKind(status),
+            'note': 'Seen on the frames of the catalog flow.',
             ...AtlasTable.stagesData([
               for (final entry in records)
                 if (_readStatus(entry.record) == status) entry.stage,
@@ -147,6 +155,14 @@ final class ExampleAtlasProject extends AtlasProject {
   }
 
   String _readStatus(Map<String, Object?> record) => '${record['status']}';
+
+  Map<String, String> _readKind(String status) {
+    if (status.startsWith('2')) {
+      return const {'en': 'Success', 'uk': 'Успіх'};
+    }
+
+    return const {'en': 'Failure', 'uk': 'Помилка'};
+  }
 
   @override
   void writeReports(AtlasStoreReader store) {

@@ -183,6 +183,46 @@ flutter_automation:
     editions:
       lite: [flowStages, screenDescriptions, designLinks]
 ''';
+const _liteWithTablesPubspec = '''
+name: sample
+flutter_automation:
+  atlas:
+    maxBundleBytes: 15728640
+    maxBundleImages: 500
+    editions:
+      lite:
+        tables: [mixed]
+''';
+final _mixedTable = AtlasTable(
+  id: 'mixed',
+  title: {'en': 'Mixed', 'uk': 'Змішана'},
+  columns: [
+    AtlasTableColumn(key: 'code', title: {'en': 'Code', 'uk': 'Код'}),
+    AtlasTableColumn(
+      key: 'delivery',
+      title: {'en': 'Delivery', 'uk': 'Доставка'},
+      part: AtlasPagePart.tables,
+    ),
+    AtlasTableColumn(
+      key: 'keys',
+      title: {'en': 'Keys', 'uk': 'Ключі'},
+      part: AtlasPagePart.localeKeys,
+    ),
+  ],
+  rows: [
+    {
+      'code': 'tripReview',
+      'delivery': 'secretDelivery',
+      'keys': 'secretKeys',
+      'hidden': 'secretHidden',
+      'status': 'onFrames',
+      'usages': <Object?>[],
+      'stages': {
+        'catalog_flow/openNewItem': [0],
+      },
+    },
+  ],
+);
 const _germanPubspec = '''
 name: sample
 flutter_automation:
@@ -264,6 +304,10 @@ void main() {
     _atlasPageRenderer_should_keepFullDataOfTheProject();
     _atlasPageRenderer_should_leaveFullOnlyDataOutOfLite();
     _atlasPageRenderer_should_skipUncoveredListForEditionWithoutLocaleKeys();
+    _atlasPageRenderer_should_showListedTableInLite();
+    _atlasPageRenderer_should_keepOnlyShownColumnsInLiteRows();
+    _atlasPageRenderer_should_dropColumnOfMissingPartFromMeta();
+    _atlasPageRenderer_should_dropOnlyHiddenColumnKeysInEditionWithTables();
     _atlasPageRenderer_should_leaveFullOnlyDataOutOfLiteBundle();
     _atlasPageRenderer_should_leaveFullOnlyDataOutOfLiteVersionData();
     _atlasPageRenderer_should_keepDataAndMetaOutOfTheVersionPage();
@@ -1227,6 +1271,102 @@ void _atlasPageRenderer_should_skipUncoveredListForEditionWithoutLocaleKeys() {
         );
       },
     );
+  });
+}
+
+void _atlasPageRenderer_should_showListedTableInLite() {
+  test('AtlasPageRenderer should show listed table in lite', () async {
+    await TestAtlasRoot.run((root) async {
+      _writeFullOnlyCatalogue(root);
+      root.writeSource('pubspec.yaml', _liteWithTablesPubspec);
+      root.project.tablesToReturn.add(_mixedTable);
+
+      final rendering = await AtlasPageRenderer(root.paths).build(
+        edition: root.paths.pageConfig.resolveEdition(AtlasEdition.liteName),
+      );
+
+      final data = _readData(rendering.page);
+      final tables = _readMeta(rendering.page)['tables'] as List<Object?>;
+
+      expect(data.containsKey('mixed'), isTrue);
+      expect(data.containsKey('requests'), isFalse);
+      expect(tables.map((table) => (table as Map)['id']), ['mixed']);
+    });
+  });
+}
+
+void _atlasPageRenderer_should_keepOnlyShownColumnsInLiteRows() {
+  test(
+    'AtlasPageRenderer should keep only shown columns in lite rows',
+    () async {
+      await TestAtlasRoot.run((root) async {
+        _writeFullOnlyCatalogue(root);
+        root.writeSource('pubspec.yaml', _liteWithTablesPubspec);
+        root.project.tablesToReturn.add(_mixedTable);
+
+        final rendering = await AtlasPageRenderer(root.paths).build(
+          edition: root.paths.pageConfig.resolveEdition(AtlasEdition.liteName),
+        );
+
+        final rows = _readData(rendering.page)['mixed'] as List<Object?>;
+
+        expect(rows, [
+          {'code': 'tripReview'},
+        ]);
+        expect(rendering.page, isNot(contains('secretDelivery')));
+        expect(rendering.page, isNot(contains('secretHidden')));
+        expect(rendering.page, isNot(contains('secretKeys')));
+      });
+    },
+  );
+}
+
+void _atlasPageRenderer_should_dropColumnOfMissingPartFromMeta() {
+  test(
+    'AtlasPageRenderer should drop column of missing part from meta',
+    () async {
+      await TestAtlasRoot.run((root) async {
+        _writeFullOnlyCatalogue(root);
+        root.writeSource('pubspec.yaml', _liteWithTablesPubspec);
+        root.project.tablesToReturn.add(_mixedTable);
+
+        final rendering = await AtlasPageRenderer(root.paths).build(
+          edition: root.paths.pageConfig.resolveEdition(AtlasEdition.liteName),
+        );
+
+        final tables = _readMeta(rendering.page)['tables'] as List<Object?>;
+        final columns = (tables.single as Map)['columns'] as List<Object?>;
+
+        expect(columns.map((column) => (column as Map)['key']), ['code']);
+      });
+    },
+  );
+}
+
+void _atlasPageRenderer_should_dropOnlyHiddenColumnKeysInEditionWithTables() {
+  test('AtlasPageRenderer should drop only hidden column keys in edition '
+      'with tables', () async {
+    await TestAtlasRoot.run((root) async {
+      _writeFullOnlyCatalogue(root);
+      root.project.tablesToReturn.add(_mixedTable);
+      root.writeSource(
+        'pubspec.yaml',
+        _liteWithTablesPubspec.replaceFirst(
+          'tables: [mixed]',
+          'parts: [flowStages, tables]',
+        ),
+      );
+
+      final rendering = await AtlasPageRenderer(root.paths).build(
+        edition: root.paths.pageConfig.resolveEdition(AtlasEdition.liteName),
+      );
+
+      final row =
+          (_readData(rendering.page)['mixed'] as List<Object?>).single as Map;
+
+      expect(row.keys, containsAll(['code', 'delivery', 'hidden', 'status']));
+      expect(row.containsKey('keys'), isFalse);
+    });
   });
 }
 

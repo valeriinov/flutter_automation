@@ -8,6 +8,7 @@ import 'package:flutter_automation_atlas/src/atlas_page_part.dart';
 
 typedef _EditionSettings = ({
   Set<AtlasPagePart>? parts,
+  Set<String> tableIds,
   Map<String, String> title,
   String? iconPath,
 });
@@ -27,18 +28,20 @@ typedef _EditionSettings = ({
 ///       design: [flowStages, designLinks]
 ///       lite:
 ///         parts: [flowStages, screenDescriptions]
+///         tables: [requests]
 ///         title: {en: Product flows, uk: Флоу продукту}
 ///         icon: tool/atlas/icon_lite.png
 ///       full:
 ///         title: {en: Team atlas, uk: Атлас команди}
 /// ```
 ///
-/// An edition is a list of part names, or a map of `parts`, `title` and
-/// `icon`. A map for `full` or `lite` without `parts` keeps the parts of the
-/// built-in edition. The `title` maps a page language to the title of the
-/// page. The `icon` of an edition replaces the `icon` of the section. An
-/// icon is the path of a `.png` or `.ico` file, relative to the root of the
-/// project.
+/// An edition is a list of part names, or a map of `parts`, `tables`, `title`
+/// and `icon`. A map for `full` or `lite` without `parts` keeps the parts of
+/// the built-in edition. The `tables` list holds the ids of the tables the
+/// page shows although the edition lacks the `tables` part. The `title` maps
+/// a page language to the title of the page. The `icon` of an edition
+/// replaces the `icon` of the section. An icon is the path of a `.png` or
+/// `.ico` file, relative to the root of the project.
 final class AtlasPageConfig {
   static const _sectionKey = 'flutter_automation';
   static const _atlasKey = 'atlas';
@@ -47,9 +50,10 @@ final class AtlasPageConfig {
   static const _maxImagesKey = 'maxBundleImages';
   static const _iconKey = 'icon';
   static const _partsKey = 'parts';
+  static const _tablesKey = 'tables';
   static const _titleKey = 'title';
   static const _keyPath = '$_sectionKey: $_atlasKey:';
-  static const _editionKeys = [_partsKey, _titleKey, _iconKey];
+  static const _editionKeys = [_partsKey, _tablesKey, _titleKey, _iconKey];
   static const _pageLanguages = ['en', 'uk'];
   static const _iconExtensions = ['.png', '.ico'];
 
@@ -129,6 +133,7 @@ final class AtlasPageConfig {
     return AtlasEdition(
       name,
       parts,
+      tableIds: settings?.tableIds ?? const {},
       title: settings?.title ?? const {},
       iconPath: settings?.iconPath ?? _iconPath,
     );
@@ -166,7 +171,12 @@ final class AtlasPageConfig {
     final subject = '$_keyPath $_editionsKey: $edition:';
 
     if (value is YamlList) {
-      return (parts: _readParts(subject, value), title: {}, iconPath: null);
+      return (
+        parts: _readParts(subject, value),
+        tableIds: {},
+        title: {},
+        iconPath: null,
+      );
     }
 
     if (value is! YamlMap) {
@@ -189,6 +199,7 @@ final class AtlasPageConfig {
 
     return (
       parts: parts == null ? null : _readParts('$subject $_partsKey:', parts),
+      tableIds: _readTableIds(subject, value[_tablesKey]),
       title: _readTitle(subject, value[_titleKey]),
       iconPath: _readIcon(subject, value[_iconKey]),
     );
@@ -207,6 +218,18 @@ final class AtlasPageConfig {
               '${AtlasPagePart.values.map((part) => part.name).join(', ')}.',
             )),
     };
+  }
+
+  static Set<String> _readTableIds(String subject, Object? ids) {
+    if (ids == null) {
+      return {};
+    }
+
+    if (ids is! YamlList || ids.any((id) => id is! String || id.isEmpty)) {
+      throw AtlasException('$subject $_tablesKey: is not a list of table ids.');
+    }
+
+    return {for (final id in ids) '$id'};
   }
 
   static void _rejectUnknownKeys(String subject, YamlMap edition) {

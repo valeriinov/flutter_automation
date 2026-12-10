@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- Version bump to match the atlas 0.20.0.
+
 ## 0.19.1
 
 - Fix: the import snack with the Open action hides after its duration, so it does not cover the buttons under it.

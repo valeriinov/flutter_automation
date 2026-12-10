@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+
+- Feature: an edition lists single tables with `tables:` in the `editions:` map of `flutter_automation: atlas:`. The page shows a listed table although the edition lacks the `tables` part.
+- Feature: `AtlasTableColumn.part` binds a column to a page part. A column of a part the edition lacks leaves the header of the table and the page data. An edition without the `tables` part keeps in each row only the keys of the shown columns of a listed table.
+- Feature: a table cell, a column title and a table title can hold a `{en, uk}` map. The cell follows the language switch, the search reads both languages, and the CSV and Excel export holds the text of the current language.
+
 ## 0.19.1
 
 - Version bump to match the panel 0.19.1.
