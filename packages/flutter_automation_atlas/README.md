@@ -72,6 +72,7 @@ flutter_automation:
       design: [flowStages, designLinks]
       lite:
         parts: [flowStages, screenDescriptions, designLinks]
+        tables: [requests]
         title: {en: Product flows, uk: Флоу продукту}
         icon: tool/atlas/icon_lite.png
       full:
@@ -81,9 +82,14 @@ flutter_automation:
 The renderer puts into the page data, and into its search, only the parts of
 the edition. The page hides every section that has no data.
 
-An edition is a list of part names, or a map of `parts`, `title` and `icon`.
-A map for `full` or `lite` without `parts` keeps the built-in parts. Another
-edition lists its `parts`.
+An edition is a list of part names, or a map of `parts`, `tables`, `title` and
+`icon`. A map for `full` or `lite` without `parts` keeps the built-in parts.
+Another edition lists its `parts`.
+
+- `tables` lists the ids of the tables that the page shows although the
+  edition lacks the `tables` part. A key that is no list of ids is an error.
+  For such a table, each row in the page data holds only the keys of the
+  columns that the edition shows.
 
 - `title` maps a page language, `en` or `uk`, to the title of the page. The
   tab and the heading of the page show it after the project name. A language
@@ -93,6 +99,12 @@ edition lists its `parts`.
   the section. Without both, the page draws the green square with the first
   letter of the project, like its logo. The page holds the file inline, so
   the file counts toward `maxBundleBytes`.
+
+A column of a table binds to a part with `AtlasTableColumn.part`. The column
+and its row key leave an edition that lacks the part. A table cell, a column
+`title` and a table `title` may hold a `{en, uk}` map. The page shows the text
+of the language of the switch, the search reads both languages, and the CSV
+and Excel export holds the text of the current language.
 
 `bundle` needs both limits and has no default for them: a missing limit stops
 the command with the name of its key. A bundle over a limit stops the command

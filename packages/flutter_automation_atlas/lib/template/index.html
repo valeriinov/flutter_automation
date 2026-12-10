@@ -5685,8 +5685,8 @@ readAtlasPageData().then(function (data) {
   function pageIdOfTable(table) { return table.id === 'localeKeys' ? 'keys' : table.id; }
 
   function tableTitle(table) {
-    var text = localizedText(table.title, table.id || table.key, DEFAULT_LOCALE);
-    return { en: text, uk: text };
+    var fallback = table.id || table.key;
+    return { en: localizedText(table.title, fallback, 'en'), uk: localizedText(table.title, fallback, 'uk') };
   }
 
   var PAGES = [{ id: 'flows', n: '01', en: 'Screen flows', uk: 'Флоу екранів' }].concat((meta.tables || []).map(function (table, index) {
@@ -6229,21 +6229,37 @@ readAtlasPageData().then(function (data) {
 
   var SEEN_EXPORT_COLUMNS = HAS_DESIGN ? ['design_screen', 'route', 'design_urls', 'atlas_urls'] : ['route', 'atlas_urls'];
 
-  function tableValueText(value) {
+  var CELL_LANGUAGES = ['en', 'uk'];
+
+  function isLocalizedCell(value) {
+    if (!isPlainObject(value)) { return false; }
+    var keys = Object.keys(value);
+    return keys.length > 0 && keys.every(function (key) { return CELL_LANGUAGES.indexOf(key) >= 0; });
+  }
+
+  function tableValueText(value, language) {
     if (value == null) { return ''; }
+    if (isLocalizedCell(value)) { return String(localizedText(value, '', language)); }
     if (typeof value === 'object') { return paramName(value) || JSON.stringify(value); }
     return String(value);
   }
 
-  function tableValueItems(value) {
-    return (Array.isArray(value) ? value : [value]).filter(function (item) { return item != null && item !== ''; }).map(tableValueText);
+  function tableValueItems(value, language) {
+    return (Array.isArray(value) ? value : [value]).filter(function (item) { return item != null && item !== ''; }).map(function (item) { return tableValueText(item, language); });
+  }
+
+  function tableValueSearchText(value) {
+    return CELL_LANGUAGES.map(function (language) { return tableValueItems(value, language).join(' '); }).join(' ');
   }
 
   function tableValueCell(value, isFirst) {
-    var items = tableValueItems(value);
+    var items = tableValueItems(value, lang);
     var cell = el('span', 'kp-cell' + (isFirst ? ' kp-key' : ''));
     cell.setAttribute('role', 'cell');
-    if (isFirst && items.length === 1) {
+    if (isLocalizedCell(value)) {
+      cell.className += ' kp-text';
+      cell.appendChild(localized('span', null, value, ''));
+    } else if (isFirst && items.length === 1) {
       cell.appendChild(el('code', null, items[0]));
     } else if (Array.isArray(value)) {
       cell.appendChild(codeList(items));
@@ -6282,16 +6298,16 @@ readAtlasPageData().then(function (data) {
       emptyText: ['No rows match.', 'Жоден рядок не підходить.'],
       statuses: statuses,
       toModel: function (row) { return { raw: row, usages: row.usages || [] }; },
-      title: function (model) { return columns.length ? tableValueItems(model.raw[columns[0].key]).join(' ') : ''; },
+      title: function (model) { return columns.length ? tableValueItems(model.raw[columns[0].key], lang).join(' ') : ''; },
       searchText: function (model) {
-        return columns.map(function (column) { return tableValueItems(model.raw[column.key]).join(' '); }).concat(model.usages).join(' ');
+        return columns.map(function (column) { return tableValueSearchText(model.raw[column.key]); }).concat(model.usages).join(' ');
       },
       sortLabel: ['A–Z', 'А–Я'],
       columns: columns,
       exportColumns: exportColumns.concat(hasStatus ? ['status', 'code_usages'] : []),
       exportFields: function (model) {
         var fields = {};
-        columns.forEach(function (column) { fields[column.key] = tableValueItems(model.raw[column.key]).join('\n'); });
+        columns.forEach(function (column) { fields[column.key] = tableValueItems(model.raw[column.key], lang).join('\n'); });
         fields.code_usages = model.usages.join('\n');
         return fields;
       },

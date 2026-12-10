@@ -49,6 +49,30 @@ flutter_automation:
         title: {en: Team atlas}
       brief: [flowStages]
 ''';
+const _editionWithTableIds = '''
+name: sample
+flutter_automation:
+  atlas:
+    editions:
+      lite:
+        tables: [pushNotifications, requests]
+''';
+const _badTableIds = '''
+name: sample
+flutter_automation:
+  atlas:
+    editions:
+      lite:
+        tables: requests
+''';
+const _emptyTableId = '''
+name: sample
+flutter_automation:
+  atlas:
+    editions:
+      lite:
+        tables: [requests, '']
+''';
 const _newEditionWithoutParts = '''
 name: sample
 flutter_automation:
@@ -96,6 +120,8 @@ void main() {
     _atlasPageConfig_should_rejectUnknownEditionNamingTheOnesThereAre();
     _atlasPageConfig_should_readTitleAndIconOfEditionMap();
     _atlasPageConfig_should_keepBuiltInPartsOfMapWithoutParts();
+    _atlasPageConfig_should_readTableIdsOfEditionMap();
+    _atlasPageConfig_should_rejectTableIdsThatAreNoList();
     _atlasPageConfig_should_giveSectionIconToEditionWithoutIcon();
     _atlasPageConfig_should_giveNoTitleAndNoIconByDefault();
     _atlasPageConfig_should_rejectNewEditionWithoutParts();
@@ -226,6 +252,37 @@ void _atlasPageConfig_should_keepBuiltInPartsOfMapWithoutParts() {
   });
 }
 
+void _atlasPageConfig_should_readTableIdsOfEditionMap() {
+  test('AtlasPageConfig should read table ids of edition map', () {
+    final config = AtlasPageConfig.fromPubspec(_editionWithTableIds);
+    final lite = config.resolveEdition(AtlasEdition.liteName);
+
+    expect(lite.tableIds, {'pushNotifications', 'requests'});
+    expect(lite.parts, {
+      AtlasPagePart.flowStages,
+      AtlasPagePart.screenDescriptions,
+    });
+    expect(config.resolveEdition(AtlasEdition.fullName).tableIds, isEmpty);
+  });
+}
+
+void _atlasPageConfig_should_rejectTableIdsThatAreNoList() {
+  test('AtlasPageConfig should reject table ids that are no list', () {
+    for (final pubspec in [_badTableIds, _emptyTableId]) {
+      expect(
+        () => AtlasPageConfig.fromPubspec(pubspec),
+        throwsA(
+          isA<AtlasException>().having(
+            (error) => error.message,
+            'message',
+            contains('tables:'),
+          ),
+        ),
+      );
+    }
+  });
+}
+
 void _atlasPageConfig_should_giveSectionIconToEditionWithoutIcon() {
   test('AtlasPageConfig should give section icon to edition without icon', () {
     final config = AtlasPageConfig.fromPubspec(_editionMaps);
@@ -268,7 +325,7 @@ void _atlasPageConfig_should_rejectUnknownEditionKey() {
     expect(
       () => AtlasPageConfig.fromPubspec(_unknownEditionKey),
       _throwsAtlasException(
-        allOf(contains('heading'), contains('parts, title, icon')),
+        allOf(contains('heading'), contains('parts, tables, title, icon')),
       ),
     );
   });

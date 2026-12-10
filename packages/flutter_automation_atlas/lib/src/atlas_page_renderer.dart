@@ -70,7 +70,9 @@ typedef _GatheredPage = ({
 /// - [AtlasPagePart.designLinks]: the `designUrl` of a stage and of an end,
 ///   the [AtlasProject.designLink] of its design screen;
 /// - [AtlasPagePart.tables]: the rows of each [AtlasTable] except the table
-///   of the translation keys, under the `id` of the table;
+///   of the translation keys, under the `id` of the table. An edition
+///   without this part shows the tables of [AtlasEdition.tableIds] with the
+///   keys of their shown columns only;
 /// - [AtlasPagePart.localeKeys]: the `keys` of a stage and the rows of the
 ///   table [AtlasTable.localeKeysId] as `localeKeys`;
 /// - [AtlasPagePart.translations]: the values of each page locale once, as
@@ -537,7 +539,7 @@ final class AtlasPageRenderer {
             locale: AtlasTranslations.read(_paths, locale).values,
         },
       for (final table in tables)
-        if (_isTableShown(edition, table)) table.id: table.rows,
+        if (_isTableShown(edition, table)) table.id: _shownRows(edition, table),
       'totals': totals,
       'seriesLocale': ?bundleLocale,
     };
@@ -769,11 +771,55 @@ final class AtlasPageRenderer {
   }
 
   bool _isTableShown(AtlasEdition edition, AtlasTable table) {
-    final part = table.id == AtlasTable.localeKeysId
-        ? AtlasPagePart.localeKeys
-        : AtlasPagePart.tables;
+    if (table.id == AtlasTable.localeKeysId) {
+      return edition.has(AtlasPagePart.localeKeys);
+    }
 
-    return edition.has(part);
+    return edition.has(AtlasPagePart.tables) ||
+        edition.tableIds.contains(table.id);
+  }
+
+  bool _isColumnShown(AtlasEdition edition, AtlasTableColumn column) {
+    final part = column.part;
+
+    return part == null || edition.has(part);
+  }
+
+  List<Map<String, Object?>> _shownRows(
+    AtlasEdition edition,
+    AtlasTable table,
+  ) {
+    if (table.id == AtlasTable.localeKeysId) {
+      return table.rows;
+    }
+
+    final shownKeys = {
+      for (final column in table.columns)
+        if (_isColumnShown(edition, column)) column.key,
+    };
+
+    if (edition.has(AtlasPagePart.tables)) {
+      final hiddenKeys = {
+        for (final column in table.columns) column.key,
+      }.difference(shownKeys);
+
+      return _filterRowKeys(table, (key) => !hiddenKeys.contains(key));
+    }
+
+    return _filterRowKeys(table, shownKeys.contains);
+  }
+
+  List<Map<String, Object?>> _filterRowKeys(
+    AtlasTable table,
+    bool Function(String key) isKept,
+  ) {
+    return [
+      for (final row in table.rows)
+        {
+          for (final MapEntry(:key, :value) in row.entries)
+            if (isKept(key)) key: value,
+        },
+    ];
   }
 
   Map<String, Object?> _buildMeta(
@@ -800,7 +846,8 @@ final class AtlasPageRenderer {
               'title': table.title,
               'columns': [
                 for (final column in table.columns)
-                  {'key': column.key, 'title': column.title},
+                  if (_isColumnShown(edition, column))
+                    {'key': column.key, 'title': column.title},
               ],
               'journalKind': ?table.journalKind,
             },

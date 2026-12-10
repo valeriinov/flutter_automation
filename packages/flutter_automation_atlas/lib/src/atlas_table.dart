@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 
 import 'package:flutter_automation_atlas/src/atlas_journal_stages.dart';
+import 'package:flutter_automation_atlas/src/atlas_page_part.dart';
 
 /// {@category Utils}
 ///
@@ -15,8 +16,11 @@ final class AtlasTable {
   /// The table named [localeKeysId] holds the translation keys. Its rows feed
   /// the keys of a stage, the search over them and the page of the keys. They
   /// belong to the `localeKeys` page part. All other tables belong to the
-  /// `tables` part. A row may hold the `status` that the page filters by, the
-  /// `usages` it lists and the `stages` it appears on, by variant.
+  /// `tables` part, and an [AtlasEdition.tableIds] entry shows one of them
+  /// alone. An edition without the `tables` part gets only the keys of the
+  /// shown columns of such a table. A row may hold the `status` that the page
+  /// filters by, the `usages` it lists and the `stages` it appears on, by
+  /// variant.
   final String id;
 
   /// The caption of the table, by locale.
@@ -72,5 +76,9 @@ final class AtlasTableColumn {
   /// The caption of the column, by locale.
   final Map<String, String> title;
 
-  const AtlasTableColumn({required this.key, required this.title});
+  /// The part of the edition that shows the column. The column shows wherever
+  /// the table shows when the part is `null`, the default.
+  final AtlasPagePart? part;
+
+  const AtlasTableColumn({required this.key, required this.title, this.part});
 }

@@ -122,6 +122,9 @@ flutter_automation:
   change a list, to add an edition, or to give an edition its own `title` or
   `icon`. The part names come from the `AtlasPagePart` enum of the package.
   `lite` lists no part with keys, requests, translations or the mock scenario.
+  A map for an edition may add `tables: [<id>]`: the ids of tables the page
+  shows although the edition lacks the `tables` part. A column binds to a part
+  with `AtlasTableColumn.part`, and a cell may hold a `{en, uk}` map.
 - Add `icon:` only when the user gives a `.png` or `.ico` file for the browser
   tab. Without it, the page draws the green square with the first letter of
   the project.

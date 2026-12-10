@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- Version bump to match the atlas 0.20.0.
+
 ## 0.19.1
 
 - Version bump to match the panel 0.19.1.
