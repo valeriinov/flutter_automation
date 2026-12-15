@@ -69,6 +69,30 @@ step label of a report all show this id. A key with a dot or a space keeps the
 can carry the target without a key on one element and with a key on others:
 each id stays its own.
 
+### An element a shared widget builds inside itself
+
+A shared widget, such as a row with a private delete button, does not know the
+record it shows, and it takes no key parameter. The call site gives the key with
+`automationKey(key)`. The shared widget marks its inner element with
+`automationKeyedTarget(target)`, which attaches `target.withKey(key)` of the
+nearest `automationKey` above it.
+
+```dart
+// The call site knows the record.
+RouteRow(point: point).automationKey(point.id)
+
+// The shared widget marks its private button.
+IconButton(icon: deleteIcon, onPressed: onDeletePressed)
+    .automationKeyedTarget(RouteTarget.deleteButton)
+
+// The flow names the button of one row.
+Tap(ByTarget(RouteTarget.deleteButton.withKey(42)))
+```
+
+Without an `automationKey` above, `automationKeyedTarget` marks nothing, so
+copies of the shared widget never share one id. Without target marking, both
+methods return the widget untouched.
+
 ### Marking a widget
 
 ```dart

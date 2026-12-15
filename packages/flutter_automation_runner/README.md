@@ -63,6 +63,20 @@ final loginFlow = AutomationFlowDefinition(
 - Steps: `Tap`, `WaitFor`, `WaitForAbsent`, `WaitForTappable`, `ScrollIntoView`,
   `Scroll`, `EnterText`, `ProbeCenter`, `ProbeSeries`, `TraceStart`,
   `TraceStop`, `DriverCommand`.
+- `WaitFor` and `WaitForAbsent` take `shows:`, the text of the element:
+  `FlowShownText.text(value)` or `FlowShownText.localeKey(key)`.
+  The value is a string, a `FlowParam` or a map of locale code to string. The
+  step finds the text inside the element, the element itself included, so the
+  element stays found by its target while the step checks its text.
+  `WaitForAbsent` with `shows:` also passes when the element is not in the
+  tree.
+
+```dart
+WaitFor(
+  ByTarget(OfferTarget.price),
+  shows: const FlowShownText.text(FlowParam('price')),
+)
+```
 
 A script that imports both `package:flutter_driver/flutter_driver.dart` and the
 flow-definition library sees the same names twice: `Tap`, `WaitFor`,

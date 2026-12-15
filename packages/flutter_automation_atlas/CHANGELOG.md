@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- The source hash skips `.automationKey(...)` and `.automationKeyedTarget(...)`
+  calls, as it skips `.automationTarget(...)`.
+
 ## 0.20.0
 
 - Feature: an edition lists single tables with `tables:` in the `editions:` map of `flutter_automation: atlas:`. The page shows a listed table although the edition lacks the `tables` part.

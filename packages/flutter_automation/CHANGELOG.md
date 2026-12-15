@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- `Widget.automationKey(key)` gives a record key to the marks inside a widget,
+  and `Widget.automationKeyedTarget(target)` marks an element with
+  `target.withKey(key)` of the nearest `automationKey`. Without a key above,
+  the element gets no target.
+
 ## 0.20.0
 
 - Version bump to match the atlas 0.20.0.

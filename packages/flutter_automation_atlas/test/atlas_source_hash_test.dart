@@ -46,6 +46,7 @@ void main() {
     _atlasSourceHash_should_keepCharactersOfStringLiterals();
     _atlasSourceHash_should_keepTargetCallInsideStringOrComment();
     _atlasSourceHash_should_skipParenthesesInsideTargetArguments();
+    _atlasSourceHash_should_skipRecordKeyAndKeyedTargetCalls();
     _atlasSourceHash_should_skipImportsOfAutomationDirectoryOnly();
   });
 }
@@ -102,6 +103,17 @@ void _atlasSourceHash_should_skipParenthesesInsideTargetArguments() {
     final normalized = testSourceHash.normalize(source);
 
     expect(normalized, 'child.build();');
+  });
+}
+
+void _atlasSourceHash_should_skipRecordKeyAndKeyedTargetCalls() {
+  test('AtlasSourceHash should skip record key and keyed target calls', () {
+    const source =
+        'RouteRow(point: point).automationKey(point.settlement.id);'
+        'DeleteButton().automationKeyedTarget(RouteTarget.delete);';
+    final normalized = testSourceHash.normalize(source);
+
+    expect(normalized, 'RouteRow(point:point);DeleteButton();');
   });
 }
 
