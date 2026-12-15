@@ -113,6 +113,15 @@ with `ByTarget(<Flow>Target.<name>.withKey(42))` and imports
 `package:flutter_automation/automation_target.dart` for `withKey`. In a mocked
 run the scenario sets the keys, so the flow knows them.
 
+A shared widget that builds the element inside itself, such as a private delete
+button of a row, does not know the record. Give it no key parameter. The call
+site that knows the record appends `.automationKey(record.key)` to the row, and
+the shared widget appends `.automationKeyedTarget(<Flow>Target.<name>)` to its
+inner element. The element gets the id `<Flow>Target.<name>.withKey(key)` of the
+nearest `automationKey` above it. Without an `automationKey` above, the element
+gets no id, so copies of the row never share one. A flow names the element with
+`ByTarget(<Flow>Target.<name>.withKey(42))`, as for any keyed target.
+
 An element without a stable record key must not get a target. A list position is
 not a record key: it moves to another copy when the list sorts or drops a row.
 Parameterize the surrounding widget, or address the element by text.

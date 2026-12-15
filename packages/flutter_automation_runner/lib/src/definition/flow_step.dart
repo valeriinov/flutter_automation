@@ -3,6 +3,7 @@ import 'package:flutter_automation_runner/src/definition/flow_action_names.dart'
 import 'package:flutter_automation_runner/src/definition/flow_finder.dart';
 import 'package:flutter_automation_runner/src/definition/flow_item.dart';
 import 'package:flutter_automation_runner/src/definition/flow_json_value.dart';
+import 'package:flutter_automation_runner/src/definition/flow_shown_text.dart';
 
 /// {@category Utils}
 ///
@@ -88,9 +89,17 @@ final class Tap extends FlowFinderStep {
 /// {@category Utils}
 ///
 /// Waits until the element is in the tree.
+///
+/// With [shows], waits until the element or one of its descendants shows that
+/// text.
 final class WaitFor extends FlowFinderStep {
+  /// The text the element shows, missing when the step waits for the element
+  /// alone.
+  final FlowShownText? shows;
+
   const WaitFor(
     super.finder, {
+    this.shows,
     super.label,
     super.title,
     super.timeout,
@@ -99,14 +108,28 @@ final class WaitFor extends FlowFinderStep {
 
   @override
   String get action => 'waitFor';
+
+  @override
+  Map<String, Object?> toJson() => {
+    ...super.toJson(),
+    'finder': ?shows?.within(finder).toJson(),
+  };
 }
 
 /// {@category Utils}
 ///
 /// Waits until the element leaves the tree.
+///
+/// With [shows], waits until no element shows that text: the step also passes
+/// when the element itself is not in the tree.
 final class WaitForAbsent extends FlowFinderStep {
+  /// The text that must leave the element, missing when the step waits for
+  /// the element alone.
+  final FlowShownText? shows;
+
   const WaitForAbsent(
     super.finder, {
+    this.shows,
     super.label,
     super.title,
     super.timeout,
@@ -115,6 +138,12 @@ final class WaitForAbsent extends FlowFinderStep {
 
   @override
   String get action => 'waitForAbsent';
+
+  @override
+  Map<String, Object?> toJson() => {
+    ...super.toJson(),
+    'finder': ?shows?.within(finder).toJson(),
+  };
 }
 
 /// {@category Utils}

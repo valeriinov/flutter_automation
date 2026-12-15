@@ -14,5 +14,6 @@ export 'package:flutter_automation_runner/src/definition/flow_block.dart';
 export 'package:flutter_automation_runner/src/definition/flow_finder.dart';
 export 'package:flutter_automation_runner/src/definition/flow_item.dart';
 export 'package:flutter_automation_runner/src/definition/flow_param.dart';
+export 'package:flutter_automation_runner/src/definition/flow_shown_text.dart';
 export 'package:flutter_automation_runner/src/definition/flow_step.dart';
 export 'package:flutter_automation_runner/src/definition/flow_variant.dart';

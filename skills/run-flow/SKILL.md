@@ -88,6 +88,11 @@ final loginFlow = AutomationFlowDefinition(
   `ByText`, `ByTooltip`, `ByLocaleKey`, `ByLocaleKeyTooltip`, `ByType`,
   `ByPageBack`, `ByDateText`, `ByDeclaredDate`, `ByDescendant` and `ByAncestor`.
   A text finder is right only when the copy is what the walk checks.
+- To check the copy of an element found by its target, give `WaitFor` or
+  `WaitForAbsent` a `shows:`: `FlowShownText.text(value)` or
+  `FlowShownText.localeKey(key)`, with a string, a `FlowParam` or a map by
+  locale. The step finds the text inside the element, the element itself
+  included. `WaitForAbsent` with `shows:` also passes when the element is gone.
 - A variant name is lowerCamelCase and names what the variant **proves**
   (`rejectedFormKeepsInput`), never how it walks (`tapTwice`).
 - Open the variant with a `WaitFor` on the screen it starts from. Close it with

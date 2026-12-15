@@ -9,7 +9,8 @@ import 'package:flutter_automation_atlas/src/atlas_stale_settings.dart';
 /// The hash an app source file is compared by: the content hash of its source
 /// with what paints nothing taken out.
 ///
-/// The hash skips each `.automationTarget(...)` call. A target only names an
+/// The hash skips each `.automationTarget(...)`, `.automationKey(...)` and
+/// `.automationKeyedTarget(...)` call. A target and its record key only name an
 /// element for an agent. The hash also skips each import directive of a
 /// `flutter_automation*` package and of the automation module and the targets
 /// folder of the project ([AtlasStaleSettings.automationDirectory] and
@@ -105,7 +106,11 @@ final class AtlasSourceHash {
 }
 
 final class _DartSourceNormalizer {
-  static const _targetCall = '.automationTarget(';
+  static const _targetCalls = [
+    '.automationTarget(',
+    '.automationKey(',
+    '.automationKeyedTarget(',
+  ];
   static const _closingBrackets = {')', ']', '}'};
   static const _quotes = {"'", '"'};
   static const _lineCommentStart = '//';
@@ -150,8 +155,10 @@ final class _DartSourceNormalizer {
   }
 
   int _appendNext(StringBuffer output, int index) {
-    if (_source.startsWith(_targetCall, index)) {
-      return _skipParentheses(index + _targetCall.length - 1);
+    final targetCall = _tryFindTargetCall(index);
+
+    if (targetCall != null) {
+      return _skipParentheses(index + targetCall.length - 1);
     }
 
     final literalEnd = _tryFindLiteralEnd(index);
@@ -177,6 +184,12 @@ final class _DartSourceNormalizer {
     }
 
     return index + 1;
+  }
+
+  String? _tryFindTargetCall(int index) {
+    return _targetCalls
+        .where((call) => _source.startsWith(call, index))
+        .firstOrNull;
   }
 
   int _appendNextMasked(

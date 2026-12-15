@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Version bump to match the runner 0.21.0.
+
 ## 0.20.0
 
 - Version bump to match the atlas 0.20.0.

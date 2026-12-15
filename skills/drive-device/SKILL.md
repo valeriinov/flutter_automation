@@ -131,6 +131,9 @@ with it off. `ENABLE_AUTOMATION_LOCALE_KEYS=true` ends each translation string i
 invisible mark of its locale key. A hand launch leaves it out and drives with
 `ByText` as the copy reads. The flow runner sends `ByText` as a finder that
 matches the copy with its marks stripped in either build.
+A text inside a marked element is the `descendant` finder of the target with
+`matchRoot: true` and a `text` or `localeKey` finder as `matching`: a flow
+writes it as `WaitFor(ByTarget(...), shows: FlowShownText.text(...))`.
 
 A toast lives about two seconds. Read its text right after the action that raised
 it. A `--capture` run reads the texts of the frame before every action. By hand,

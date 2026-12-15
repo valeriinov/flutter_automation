@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.21.0
+
+- `WaitFor` and `WaitForAbsent` take `shows: FlowShownText.text(value)` or
+  `FlowShownText.localeKey(key)`: the step waits for that text inside the
+  element of its finder. The JSON finder is `descendant` with `matchRoot`, so
+  every executor runs it as before. A step without `shows:` writes the same
+  JSON as 0.20.0.
+
 ## 0.20.0
 
 - Version bump to match the atlas 0.20.0.
