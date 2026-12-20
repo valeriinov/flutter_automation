@@ -156,7 +156,9 @@ without `--locale` sends no language and restarts the app only for a scenario.
 
 `--record <dir>` writes `<dir>/<flow>/<variant>.json` with the steps, the
 timings and the requests of each step. A request that the mock answers after
-the read of a step belongs to that step, as in a capture run. The option needs
+the read of a step belongs to that step, as in a capture run. A request that the
+app sends between its restart and the first step belongs to the first step. The
+report of the run holds these records in `launchJournal`. The option needs
 a full run: it rejects `--shoot` and `--until`. A run that fails writes no
 recording.
 

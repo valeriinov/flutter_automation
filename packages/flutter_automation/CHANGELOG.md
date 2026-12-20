@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1
+
+- Version bump to match the runner 0.21.1.
+
 ## 0.21.0
 
 - `Widget.automationKey(key)` gives a record key to the marks inside a widget,

@@ -384,7 +384,8 @@ final class AutomationRunner {
       await _sendLocale(launchDriver, _localeSaveCommand, locale);
     }
 
-    final driver = _relaunches(flow, locale)
+    final isRelaunched = _relaunches(flow, locale);
+    final driver = isRelaunched
         ? await _relaunch(launchDriver, uri)
         : launchDriver;
 
@@ -399,7 +400,7 @@ final class AutomationRunner {
     }
 
     final isRecording = capture != null || recordPath != null;
-    final launch = isRecording ? await _clearJournal(driver) : null;
+    final launchJournal = isRecording ? await _readLaunchJournal(driver) : null;
     final steps = <Map<String, Object?>>[];
     final total = Stopwatch()..start();
     int stage = 0;
@@ -479,7 +480,8 @@ final class AutomationRunner {
       'frames': ?_frames,
       ...runEnd.fields,
       'frameDefect': ?_findFrameDefect(steps),
-      'launch': ?launch,
+      'launch': ?launchJournal?.launch,
+      if (isRelaunched) 'launchJournal': ?launchJournal?.records,
       if (isCut) 'until': _stages.lastStage,
       'steps': steps,
     };
@@ -1171,10 +1173,14 @@ final class AutomationRunner {
     }
   }
 
-  /// Returns the record of the launch the app keeps beside the journal.
-  Future<Map<String, Object?>?> _clearJournal(FlutterDriver driver) async {
+  /// Empties the journal before the first step. The answer holds the record of
+  /// the launch. Its records are those of the launch only after a restart: an
+  /// app that the run did not restart also holds records of earlier work.
+  Future<AutomationJournalAnswer> _readLaunchJournal(
+    FlutterDriver driver,
+  ) async {
     try {
-      return (await _readJournal(driver)).launch;
+      return await _readJournal(driver);
     } on Object catch (error) {
       throw AutomationRunnerException(
         'The app refused $_journalReadCommand: $error\n'

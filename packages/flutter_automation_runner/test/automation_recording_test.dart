@@ -71,6 +71,13 @@ const _trailingRequest = {
   'status': 200,
 };
 
+const _launchRequest = {
+  'kind': 'request',
+  'method': 'GET',
+  'path': '/launch',
+  'status': 200,
+};
+
 const _plainRecordReport = {
   'flow': 'login',
   'variant': 'otp',
@@ -103,6 +110,8 @@ void main() {
     _automationRecording_should_giveACaptureRunAndAPlainRunOneSchema();
     _automationRecording_should_joinLateRequestsToThePreviousStep();
     _automationRecording_should_assignRequestsOfAPlainRecordRunAsACapture();
+    _automationRecording_should_openTheFirstStepWithTheLaunchRequests();
+    _automationRecording_should_readNoStepOutOfALaunchJournalAlone();
     _automationRecording_should_roundTripThroughJson();
     _automationRecording_should_markServiceSteps();
     _automationRecording_should_keepTheStepJson();
@@ -173,6 +182,42 @@ void _automationRecording_should_assignRequestsOfAPlainRecordRunAsACapture() {
       '/trailing',
     ]);
   });
+}
+
+void _automationRecording_should_openTheFirstStepWithTheLaunchRequests() {
+  test(
+    'AutomationRecording should open the first step with the launch requests',
+    () {
+      final recording = AutomationRecording.fromReport({
+        ..._plainRecordReport,
+        'launchJournal': [_launchRequest],
+      });
+
+      expect(recording.steps.first.requests.map((request) => request.path), [
+        '/launch',
+        '/auth/otp',
+        '/late',
+      ]);
+      expect(recording.steps.last.requests.map((request) => request.path), [
+        '/trailing',
+      ]);
+    },
+  );
+}
+
+void _automationRecording_should_readNoStepOutOfALaunchJournalAlone() {
+  test(
+    'AutomationRecording should read no step out of a launch journal alone',
+    () {
+      final recording = AutomationRecording.fromReport({
+        ..._plainRecordReport,
+        'launchJournal': [_launchRequest],
+        'steps': <Object?>[],
+      });
+
+      expect(recording.steps, isEmpty);
+    },
+  );
 }
 
 void _automationRecording_should_roundTripThroughJson() {

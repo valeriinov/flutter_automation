@@ -206,7 +206,9 @@ final class AutomationRecording {
   ///
   /// A step holds the requests of its own `journal`. The `journalBeforeAction`
   /// of a step holds requests that answered after the step before it, so they
-  /// join that step. The `endJournal` joins the last step.
+  /// join that step. The `launchJournal` holds requests that answered between
+  /// the restart of the app and the first step, so they open the first step.
+  /// The `endJournal` joins the last step.
   ///
   /// The [report] parameter is the report that the runner prints.
   factory AutomationRecording.fromReport(Map<String, Object?> report) {
@@ -214,6 +216,10 @@ final class AutomationRecording {
     final requests = [
       for (final _ in reportSteps) <AutomationRecordingRequest>[],
     ];
+
+    if (requests.isNotEmpty) {
+      requests.first.addAll(_readRequests(report['launchJournal']));
+    }
 
     for (int index = 0; index < reportSteps.length; index += 1) {
       final step = reportSteps[index];
