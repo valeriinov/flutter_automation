@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.1
+
+- Fix: a recording keeps the requests that the app sends between its restart and
+  the first step. They open the first step. A flow that a push or a link opens
+  lost the requests of its first screen. The report of the run holds these
+  records in `launchJournal`.
+
 ## 0.21.0
 
 - `WaitFor` and `WaitForAbsent` take `shows: FlowShownText.text(value)` or
