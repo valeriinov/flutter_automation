@@ -72,6 +72,16 @@ final class HeadlessChrome {
     );
   }
 
+  /// Gives the page a viewport of [width] by [height] CSS pixels.
+  Future<void> resize({required int width, required int height}) async {
+    await _send('Emulation.setDeviceMetricsOverride', {
+      'width': width,
+      'height': height,
+      'deviceScaleFactor': 1,
+      'mobile': false,
+    });
+  }
+
   /// Returns the value of [expression] after its promise settles.
   Future<Object?> evaluate(String expression) async {
     final reply = await _send('Runtime.evaluate', {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.2
+
+- Version bump to match the atlas 0.21.2.
+
 ## 0.21.1
 
 - Fix: a recording keeps the requests that the app sends between its restart and
