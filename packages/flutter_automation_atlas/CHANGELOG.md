@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.2
+
+- Fix: the arrows of the step viewer keep their place beside the phone frame on
+  each step. The size of the shot and the length of the caption moved them.
+- Fix: Safari on iOS paints the area under the footer with the color of the
+  footer.
+
 ## 0.21.1
 
 - Version bump to match the runner 0.21.1.
