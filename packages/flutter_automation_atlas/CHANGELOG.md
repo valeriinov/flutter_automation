@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.3
+
+- Fix: the mock replay of `stale` accepts a snapshot where a request stands
+  between two replies and the first reply starts the second one. The replay
+  fired both replies at once and named the stage `stage mock`.
+
 ## 0.21.2
 
 - Fix: the arrows of the step viewer keep their place beside the phone frame on

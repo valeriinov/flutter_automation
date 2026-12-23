@@ -13,8 +13,11 @@ import 'package:flutter_automation_atlas/src/atlas_mock_session.dart';
 /// seeded on one timing.
 ///
 /// The walk runs in a `FakeAsync` zone. A timer that the mock starts fires
-/// right after the request that started it. On a lazy timing, the run lets
-/// fake time pass until the answer arrives or 30 s pass.
+/// right after the request that started it. On a lazy or stepped pace, the run
+/// lets fake time pass until the answer arrives or 30 s pass. On a stepped
+/// pace, it lets fake time pass until the mock pushes the recorded value, and
+/// skips the values pushed before it: a stream that the app opened before the
+/// recording pushes the value the app already held.
 final class AtlasMockSessionRun {
   static const _kindKey = 'kind';
   static const _statusKey = 'status';
@@ -38,6 +41,8 @@ final class AtlasMockSessionRun {
     this._schema,
   ) : _comparison = AtlasMockAnswerComparison(_schema),
       _cleaner = AtlasJournalCleaner(_schema);
+
+  bool get _isEager => _timing.pace == AtlasReplayPace.eager;
 
   /// Replays each recorded answer, in order.
   List<AtlasReplayedAnswer> run() {
@@ -68,7 +73,7 @@ final class AtlasMockSessionRun {
       recordedAnswers: [for (final answer in _input.answers) answer.record],
       anchor: _timing.anchor,
       launchedAt: _timing.launchedAt,
-      isLazy: _timing.isLazy,
+      isLazy: !_isEager,
     );
   }
 
@@ -82,7 +87,9 @@ final class AtlasMockSessionRun {
       _issuedIds,
     );
 
-    if (_timing.isLazy && session.isPushedValue(record)) {
+    final isPushedValue = session.isPushedValue(record);
+
+    if (_timing.pace == AtlasReplayPace.lazy && isPushedValue) {
       async.flushTimers(flushPeriodicTimers: false);
     }
 
@@ -91,21 +98,19 @@ final class AtlasMockSessionRun {
 
     _waitOut(async, isAnswered: () => answer.isAnswered);
 
-    final replayedRecords = session.takeJournal();
+    final replayed = _timing.pace == AtlasReplayPace.stepped && isPushedValue
+        ? _waitForPushedValue(record, session, async)
+        : session.findReplayed(record, session.takeJournal());
 
     return AtlasReplayedAnswer(
       stage: recordedAnswer.stage,
       request: session.describe(record),
-      difference: _compare(
-        record,
-        session.findReplayed(record, replayedRecords),
-        answer.failure,
-      ),
+      difference: _compare(record, replayed, answer.failure),
     );
   }
 
   void _waitOut(FakeAsync async, {required bool Function() isAnswered}) {
-    if (!_timing.isLazy) {
+    if (_isEager) {
       async.flushTimers(flushPeriodicTimers: false);
 
       return;
@@ -116,6 +121,38 @@ final class AtlasMockSessionRun {
     while (!isAnswered() && async.elapsed - start < _lazyTimeout) {
       async.elapse(_lazyStep);
     }
+  }
+
+  Map<String, Object?>? _waitForPushedValue(
+    Map<String, Object?> record,
+    AtlasMockSession session,
+    FakeAsync async,
+  ) {
+    final start = async.elapsed;
+    Map<String, Object?>? firstPushed;
+
+    while (async.elapsed - start < _lazyTimeout) {
+      final pushed = session.findReplayed(record, session.takeJournal());
+
+      if (pushed != null && _isRecorded(record, pushed)) {
+        return pushed;
+      }
+
+      firstPushed ??= pushed;
+      async.elapse(_lazyStep);
+    }
+
+    return firstPushed;
+  }
+
+  bool _isRecorded(Map<String, Object?> recorded, Map<String, Object?> pushed) {
+    return _comparison
+        .compare(
+          recorded: recorded,
+          replayed: _clean(pushed),
+          hasKnownMoments: _timing.launchedAt != null,
+        )
+        .isSame;
   }
 
   AtlasMockAnswerDifference _compare(

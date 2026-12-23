@@ -44,6 +44,8 @@ void main() {
     _atlasMockSessionRun_should_waitOutLazyAnswerBeforeTakingJournal();
     _atlasMockSessionRun_should_fireTimersBeforePushedValueOnLazyTiming();
     _atlasMockSessionRun_should_leaveTimersAloneBeforeUnpushedValue();
+    _atlasMockSessionRun_should_readBetweenChainedTimersOnSteppedPace();
+    _atlasMockSessionRun_should_reportPushThatNeverComesOnSteppedPace();
     _atlasMockSessionRun_should_dropMomentsOfReplayedLaunchRecord();
     _atlasMockSessionRun_should_cleanImpliedAnswers();
     _atlasMockSessionRun_should_reportAnswerThatThrewSynchronously();
@@ -159,6 +161,54 @@ void _atlasMockSessionRun_should_leaveTimersAloneBeforeUnpushedValue() {
   });
 }
 
+void _atlasMockSessionRun_should_readBetweenChainedTimersOnSteppedPace() {
+  test('AtlasMockSessionRun should read between chained timers on stepped '
+      'pace', () {
+    List<bool> replayOn(AtlasReplayPace pace) => [
+      for (final answer in _run(
+        _ChainedReplySession(),
+        input: _chainedRepliesInput,
+        pace: pace,
+      ))
+        answer.difference.isSame,
+    ];
+
+    expect(replayOn(AtlasReplayPace.eager), contains(false));
+    expect(replayOn(AtlasReplayPace.lazy), contains(false));
+    expect(replayOn(AtlasReplayPace.stepped), everyElement(isTrue));
+  });
+}
+
+void _atlasMockSessionRun_should_reportPushThatNeverComesOnSteppedPace() {
+  test('AtlasMockSessionRun should report a push that never comes on stepped '
+      'pace', () {
+    final answers = _run(
+      _ChainedReplySession(),
+      input: const AtlasMockReplayInput(
+        id: 'shop_flow/shopFromSearch',
+        scenario: {},
+        locale: 'uk',
+        answers: [
+          AtlasRecordedAnswer(
+            stage: 0,
+            record: {'kind': 'push', 'call': 'value', 'count': 1},
+          ),
+          AtlasRecordedAnswer(
+            stage: 0,
+            record: {'kind': 'push', 'call': 'value', 'count': 1},
+          ),
+        ],
+      ),
+      pace: AtlasReplayPace.stepped,
+    );
+
+    expect(answers.map((answer) => answer.difference.mismatch), [
+      'count 1, now 0',
+      'answered nothing',
+    ]);
+  });
+}
+
 void _atlasMockSessionRun_should_dropMomentsOfReplayedLaunchRecord() {
   test('AtlasMockSessionRun should drop moments of a replayed launch '
       'record', () {
@@ -241,6 +291,44 @@ const _launchInput = AtlasMockReplayInput(
   ],
 );
 
+const _chainedRepliesInput = AtlasMockReplayInput(
+  id: 'shop_flow/shopFromSearch',
+  scenario: {},
+  locale: 'uk',
+  answers: [
+    AtlasRecordedAnswer(
+      stage: 0,
+      record: {
+        'kind': 'request',
+        'method': 'POST',
+        'path': _ChainedReplySession.sendPath,
+        'status': 200,
+      },
+    ),
+    AtlasRecordedAnswer(
+      stage: 0,
+      record: {'kind': 'push', 'call': 'value', 'count': 1},
+    ),
+    AtlasRecordedAnswer(
+      stage: 0,
+      record: {
+        'kind': 'request',
+        'method': 'POST',
+        'path': _ChainedReplySession.readPath,
+        'status': 200,
+      },
+    ),
+    AtlasRecordedAnswer(
+      stage: 0,
+      record: {'kind': 'push', 'call': 'value', 'count': 0},
+    ),
+    AtlasRecordedAnswer(
+      stage: 0,
+      record: {'kind': 'push', 'call': 'value', 'count': 1},
+    ),
+  ],
+);
+
 const _noAnswersInput = AtlasMockReplayInput(
   id: 'shop_flow/shopFromSearch',
   scenario: {},
@@ -254,6 +342,7 @@ List<AtlasReplayedAnswer> _run(
   Map<String, Object?> Function(Map<String, Object?> record)? echoed,
   void Function()? onAsk,
   bool isLazy = false,
+  AtlasReplayPace? pace,
   void Function(AtlasMockSessionContext context)? onContext,
 }) {
   if (session is _FakeSession) {
@@ -264,7 +353,11 @@ List<AtlasReplayedAnswer> _run(
 
   return AtlasMockSessionRun(
     input,
-    (anchor: _anchor, launchedAt: null, isLazy: isLazy),
+    (
+      anchor: _anchor,
+      launchedAt: null,
+      pace: pace ?? (isLazy ? AtlasReplayPace.lazy : AtlasReplayPace.eager),
+    ),
     (context) {
       onContext?.call(context);
 
@@ -384,4 +477,78 @@ final class _SyncThrowSession extends AtlasMockSession {
 
   @override
   Future<void> close() async {}
+}
+
+/// Pushes the unread count after each of two replies, the second of which the
+/// first one starts, and after a read.
+final class _ChainedReplySession extends AtlasMockSession {
+  static const sendPath = '/messages';
+  static const readPath = '/read';
+
+  final List<Map<String, Object?>> _journal = [];
+  final List<Map<String, Object?>> _pushed = [
+    {'kind': 'push', 'call': 'value', 'count': 0},
+  ];
+
+  int _unreadCount = 0;
+
+  @override
+  Future<Object?> ask(Map<String, Object?> record) async {
+    if (record['kind'] != 'request') {
+      return null;
+    }
+
+    _journal.add(record);
+
+    if (record['path'] == readPath) {
+      _unreadCount = 0;
+      _push();
+    } else {
+      Timer(_delay, () {
+        _reply();
+        Timer(_delay, _reply);
+      });
+    }
+
+    return null;
+  }
+
+  @override
+  List<Map<String, Object?>> takeJournal() {
+    final taken = [..._journal];
+
+    _journal.clear();
+
+    return taken;
+  }
+
+  @override
+  Map<String, Object?>? findReplayed(
+    Map<String, Object?> record,
+    List<Map<String, Object?>> journal,
+  ) {
+    if (record['kind'] == 'request') {
+      return journal.lastOrNull;
+    }
+
+    return _pushed.isEmpty ? null : _pushed.removeAt(0);
+  }
+
+  @override
+  String describe(Map<String, Object?> record) => '${record['kind']}';
+
+  @override
+  Future<void> close() async {}
+
+  @override
+  bool isPushedValue(Map<String, Object?> record) => record['kind'] == 'push';
+
+  void _reply() {
+    _unreadCount++;
+    _push();
+  }
+
+  void _push() {
+    _pushed.add({'kind': 'push', 'call': 'value', 'count': _unreadCount});
+  }
 }
