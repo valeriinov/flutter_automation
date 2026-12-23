@@ -94,7 +94,9 @@ abstract class AtlasMockSession {
   /// Whether [record] is a value the mock pushed to the app, which reaches it
   /// whenever the mock emits, rather than the answer to [ask].
   ///
-  /// On a lazy timing, the replay lets each pending timer fire before it
-  /// asks such a record.
+  /// The replay tries two lazy timings. On the first, it lets each pending
+  /// timer fire before it asks such a record. On the second, it asks the
+  /// record, then lets time pass until [findReplayed] returns the recorded
+  /// value. It calls [takeJournal] and [findReplayed] once per value.
   bool isPushedValue(Map<String, Object?> record) => false;
 }

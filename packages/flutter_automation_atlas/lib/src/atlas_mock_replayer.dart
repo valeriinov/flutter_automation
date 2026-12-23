@@ -16,17 +16,32 @@ typedef AtlasMockReplayRun =
 
 /// {@category Utils}
 ///
-/// The anchor and the launch moment a replay seeds its mock on, and whether
-/// it lets a timer the mock started fire only once the requests after it
-/// have waited it out.
+/// The anchor and the launch moment a replay seeds its mock on, and the pace
+/// at which the timers the mock started fire.
 ///
 /// A replay whose [launchedAt] is known runs on the moments the stage was
 /// captured on.
 typedef AtlasReplayTiming = ({
   DateTime anchor,
   DateTime? launchedAt,
-  bool isLazy,
+  AtlasReplayPace pace,
 });
+
+/// {@category Utils}
+///
+/// When a timer that the mock started fires during a replay.
+enum AtlasReplayPace {
+  /// Right after the request that started it.
+  eager,
+
+  /// Once a later request waits it out. Before a pushed value, every pending
+  /// timer fires.
+  lazy,
+
+  /// Once a later request waits it out. Before a pushed value, only the
+  /// timers up to the one that pushes the value fire.
+  stepped,
+}
 
 /// {@category Utils}
 ///
@@ -64,9 +79,12 @@ final class AtlasReplayedAnswer {
 /// two requests, so a timer the mock starts — a delayed reply — fires either
 /// right after the request that started it or only once later requests have
 /// waited it out; on the second timing every pending timer fires before a
-/// value the app received by push. A stage passes when every answer it holds
-/// is the recorded one on some timing tried, since a snapshot merged from
-/// captures of other days holds stages read off other anchors.
+/// value the app received by push. A stage that holds its moments is also
+/// tried on a third timing, where only the timers up to the one that pushes
+/// the value fire: a timer that starts another one leaves time for a request
+/// between them. A stage passes when every answer it holds is the recorded
+/// one on some timing tried, since a snapshot merged from captures of other
+/// days holds stages read off other anchors.
 final class AtlasMockReplayer {
   static const _maxRuns = 8;
   static const _anchorHour = 12;
@@ -118,7 +136,7 @@ final class AtlasMockReplayer {
     return (
       anchor: anchor,
       launchedAt: _tryParseMoment(moments?.launchedAt),
-      isLazy: false,
+      pace: AtlasReplayPace.eager,
     );
   }
 
@@ -127,7 +145,7 @@ final class AtlasMockReplayer {
     final noon = (
       anchor: DateTime(now.year, now.month, now.day, _anchorHour),
       launchedAt: null,
-      isLazy: false,
+      pace: AtlasReplayPace.eager,
     );
     final shift = AtlasMockAnswerDifference.findModalShift(
       _run(noon).expand((answer) => _readUnexplainedShifts(answer.difference)),
@@ -159,16 +177,15 @@ final class AtlasMockReplayer {
     int stage,
     AtlasReplayTiming timing,
   ) {
-    final lazyTiming = (
-      anchor: timing.anchor,
-      launchedAt: timing.launchedAt,
-      isLazy: true,
-    );
-
-    return [
-      timing,
-      lazyTiming,
-    ].firstWhereOrNull((candidate) => _isStageSame(stage, candidate));
+    return AtlasReplayPace.values
+        .map(
+          (pace) => (
+            anchor: timing.anchor,
+            launchedAt: timing.launchedAt,
+            pace: pace,
+          ),
+        )
+        .firstWhereOrNull((candidate) => _isStageSame(stage, candidate));
   }
 
   String? _describeFirstDifference(int stage, AtlasReplayTiming timing) {
@@ -202,7 +219,13 @@ final class AtlasMockReplayer {
     return [
       ...shiftedTimings,
       for (final shifted in [timing, ...shiftedTimings])
-        (anchor: shifted.anchor, launchedAt: null, isLazy: !shifted.isLazy),
+        (
+          anchor: shifted.anchor,
+          launchedAt: null,
+          pace: shifted.pace == AtlasReplayPace.eager
+              ? AtlasReplayPace.lazy
+              : AtlasReplayPace.eager,
+        ),
     ];
   }
 
@@ -223,7 +246,7 @@ final class AtlasMockReplayer {
     return (
       anchor: timing.anchor.add(shift),
       launchedAt: null,
-      isLazy: timing.isLazy,
+      pace: timing.pace,
     );
   }
 
