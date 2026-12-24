@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0
+
+- Version bump to match the atlas 0.22.0.
+
 ## 0.21.3
 
 - Version bump to match the atlas 0.21.3.
