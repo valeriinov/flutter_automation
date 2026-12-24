@@ -106,6 +106,13 @@ and its row key leave an edition that lacks the part. A table cell, a column
 of the language of the switch, the search reads both languages, and the CSV
 and Excel export holds the text of the current language.
 
+The menu of the page has the button "Download for AI". It saves one JSON file
+with the scenarios step by step, the screen descriptions, the translations and
+the project tables. A step names its screen, its screenshot link, its action
+and its analytics and state records. The file holds no records of
+`AtlasJournalSchema.requestKinds` and no table with such a `journalKind`. The
+button needs the `journalRecords` part of the edition.
+
 `bundle` needs both limits and has no default for them: a missing limit stops
 the command with the name of its key. A bundle over a limit stops the command
 with its size. `maxBundleBytes` limits the page, `index.html`.

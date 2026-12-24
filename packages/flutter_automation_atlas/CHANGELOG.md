@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0
+
+- Feature: the menu of the page has the button "Download for AI". The JSON file
+  holds the scenarios step by step, the screen descriptions, the translations
+  and the project tables. It holds no requests. An edition without the
+  `journalRecords` part has no button.
+
 ## 0.21.3
 
 - Fix: the mock replay of `stale` accepts a snapshot where a request stands

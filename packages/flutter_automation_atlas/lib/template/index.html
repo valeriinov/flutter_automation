@@ -1609,6 +1609,8 @@
   .kp-btn:hover { border-color: var(--brand-l); }
   .kp-btn.is-primary { background: var(--brand-l); border-color: var(--brand-l); color: #fff; }
   .kp-btn.is-primary:hover { background: var(--brand); }
+  .ai-export { display: grid; gap: 8px; margin-top: 16px; padding: 0 12px; }
+  .drawer .ai-export { margin-top: 0; padding: 0 24px 16px; }
   .kp-export-note { margin: 0; font-size: 13px; color: var(--muted); }
   .kp-export-note:empty { display: none; }
   .kp-count { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
@@ -5744,6 +5746,13 @@ readAtlasPageData().then(function (data) {
     if (side) { side.textContent = ''; side.appendChild(navList()); }
     drawer.textContent = '';
     drawer.appendChild(navList());
+    if (!HAS_JOURNAL) { return; }
+    resolveDownloads().then(function (downloads) {
+      if (!downloads) { return; }
+      [side, drawer].filter(Boolean).forEach(function (menu) {
+        if (!menu.querySelector('.ai-export')) { menu.appendChild(aiExportBox(downloads)); }
+      });
+    });
   }
 
   function setDrawer(open) {
@@ -6294,6 +6303,7 @@ readAtlasPageData().then(function (data) {
     var hasStatus = statuses.length > 0 || hasUsages;
     return {
       id: pageIdOfTable(table),
+      tableId: table.id,
       kind: table.journalKind || '',
       node: node,
       source: rows,
@@ -6656,6 +6666,112 @@ readAtlasPageData().then(function (data) {
     }, function () {
       note.textContent = t('Could not load the Excel library; CSV export still works.', 'Не вдалося завантажити бібліотеку Excel; експорт у CSV працює.');
     });
+  }
+
+  /* ---------- export of the atlas for an AI tool ---------- */
+
+  function aiExportBox(downloads) {
+    var box = el('div', 'ai-export');
+    var button = el('button', 'kp-btn');
+    button.type = 'button';
+    button.setAttribute('data-export', 'ai');
+    button.appendChild(bilingual('span', null, 'Download for AI', 'Завантажити для ШІ'));
+    var note = el('p', 'kp-export-note');
+    button.addEventListener('click', function () {
+      note.textContent = '';
+      downloads.save({ filename: STORE_PREFIX + '-ai-' + stamp() + '.json', data: JSON.stringify(aiExport(), null, 1) }).then(function () {
+        note.textContent = t('The file is saved.', 'Файл збережено.');
+      }, function (error) {
+        var code = error && error.code;
+        if (code === 'declined') { return; }
+        note.textContent = t('Export failed: ', 'Не вдалося експортувати: ') + (code || 'error');
+      });
+    });
+    box.appendChild(button);
+    box.appendChild(note);
+    return box;
+  }
+
+  function aiExport() {
+    var scenarios = [];
+    flows.forEach(function (flow) {
+      variantsOf(flow).forEach(function (variant) { scenarios.push(aiScenario(flow, variant)); });
+    });
+    return {
+      project: meta.projectName || '',
+      version: meta.sourceLabel || '',
+      about: aiExportNotes(),
+      screenDescriptions: data.screenDescriptions,
+      tables: aiTables(),
+      texts: HAS_TRANSLATIONS ? data.locales : undefined,
+      scenarios: scenarios
+    };
+  }
+
+  function aiExportNotes() {
+    return [
+      t('The file holds the scenarios of the app step by step, the descriptions of the screens, the analytics events and the texts. It holds no requests.', 'Файл містить сценарії застосунку крок за кроком, описи екранів, події аналітики і тексти. Запитів у ньому немає.'),
+      t('A step shows the screen before its action. onScreenOpen holds the records the app wrote when the screen opened. afterAction holds the records it wrote after the action.', 'Крок показує екран до своєї дії. onScreenOpen містить записи, які застосунок зробив, коли екран відкрився. afterAction містить записи, які він зробив після дії.'),
+      t('screenshot is a link to the image of the step.', 'screenshot є посиланням на зображення кроку.'),
+      t('The scenarios are automated runs on test data, not the behaviour of users. The count of records is not the frequency of an event.', 'Сценарії є автоматичними проходженнями на тестових даних, а не поведінкою користувачів. Кількість записів не є частотою події.'),
+      t('A table row with the status pending exists in the code, but no scenario shows it.', 'Рядок таблиці зі статусом pending є в коді, але жоден сценарій його не показує.')
+    ];
+  }
+
+  function aiTables() {
+    var tables = {};
+    TABLE_PAGES.forEach(function (page) {
+      if (includes(JOURNAL.requests, page.kind)) { return; }
+      tables[page.tableId] = page.source.map(function (row) {
+        var copy = Object.assign({}, row);
+        delete copy.stages;
+        return copy;
+      });
+    });
+    return tables;
+  }
+
+  function aiScenario(flow, variant) {
+    var steps = stagesOf(variant).map(function (stage) {
+      return Object.assign(aiFrame(stage), {
+        action: stage.action,
+        actionTitle: localizedText(stage.title, stage.label),
+        element: isPlainObject(stage.target) ? stage.target.value : undefined,
+        afterAction: aiRecords(stage.afterAction)
+      });
+    });
+    if (hasEnd(variant)) { steps.push(aiFrame(endOf(variant))); }
+    return {
+      flow: flow.name,
+      flowTitle: localizedText(flow.title, flow.name),
+      scenario: variant.name,
+      title: localizedText(variant.title, variant.name),
+      shows: localizedText(variant.proves, undefined),
+      steps: steps
+    };
+  }
+
+  function aiFrame(frame) {
+    return {
+      screen: frame.screen || undefined,
+      designScreen: frame.designScreen || undefined,
+      designUrl: isDesignUrl(frame.designUrl) ? frame.designUrl : undefined,
+      screenshot: frame.shot && data.shotUrlTemplate ? data.shotUrlTemplate.split('{shot}').join(encodeURIComponent(frame.shot)) : undefined,
+      localizationKeys: aiKeys(frame),
+      onScreenOpen: aiRecords(frame.onScreenOpen)
+    };
+  }
+
+  function aiKeys(frame) {
+    var keys = Array.isArray(frame.keys) ? frame.keys.map(function (entry) { return entry.k; }) : Object.keys(frame.localeKeys || {});
+    return keys.length ? keys : undefined;
+  }
+
+  function aiRecords(list) {
+    var records = recordsOf(list).filter(function (record) {
+      return record && includes(KINDS, record.kind) && !includes(JOURNAL.requests, record.kind);
+    });
+    return records.length ? records : undefined;
   }
 
   /* ---------- tab icon ---------- */
